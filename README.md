@@ -40,10 +40,19 @@ Using the Forestry Commission's AI-digitised **Historic Woodlands 1891–1914** 
 
 | Feature | 1891–1914 OS Maps | Today (2025–2026) | Change |
 | :--- | ---: | ---: | ---: |
-| **Orchards** | 1,824.8 ha *(4,518 sites)* | 347.8 ha *(1,206 PHI traditional)* | **−81%** |
-| **Core woodland** *(broadleaf + mixed + conifer)* | 26,152.2 ha *(7.50%)* | 35,106.6 ha *(10.07%, NFI 2025 ≥0.5 ha)* | **+34%** |
-| **Pure conifer** | 739.1 ha | 5,374.3 ha | **7.3×** |
+| **Orchards** | 1,824.8 ha *(4,518 sites)* | 347.8 ha *(1,206 PHI traditional orchards)* | **−81%** |
+| **Woodland** *(blocks ≥0.5 ha: broadleaf + mixed + conifer)* | 25,720.1 ha | 29,896.8 ha *(NFI 2025 stocked woodland)* | **+16%** |
+| **Woodland incl. NFI young trees** | 25,720.1 ha | 31,906.6 ha | **+24%** |
+| **Conifer** *(≥0.5 ha)* | 686.0 ha | 5,374.3 ha | **7.8×** |
 | **Ancient woodland (AWI)** | — | 12,670.7 ha *(5,773 ha ASNW + 6,898 ha PAWS)* | — |
+
+How the comparison is made, and its limits:
+
+- **Like for like on size.** The NFI maps woodland of 0.5 ha and over, so the Victorian side uses only blocks of 0.5 ha and over (`ge05_ha` in `data/victorian_comparison_stats.json`). All sizes together gave 26,152.2 ha.
+- **Like for like on cover.** The modern figure is stocked woodland: NFI broadleaved, conifer, both mixed classes and coppice. Felled (1,218.7 ha), ground preparation (284.5 ha), shrub (342.1 ha), low density (121.4 ha) and assumed woodland (1,233.2 ha) are left out, because the Victorian maps record standing trees. Young trees (2,009.8 ha) are shown both ways. The earlier headline of +34% set the whole NFI total (35,106.6 ha) against Victorian woods of every size.
+- **Conifer.** Victorian *Mixed Wood* (7,961.1 ha ≥0.5 ha) is not split into broadleaf and conifer, so the row compares pure conifer only on both sides (NFI *Conifer*, leaving out its two mixed classes).
+- **Orchards.** The Victorian figure counts every mapped orchard; the modern one counts only Natural England's Priority Habitat *traditional* orchards, which excludes commercial orchards and is known to be incomplete. The decline is real; the exact percentage is approximate.
+- **Source accuracy.** The Victorian layer is the Forestry Commission's AI prediction from the six-inch maps; no error rate for Wiltshire has been published.
 
 Toggle **Victorian orchards (1891–1914)**, **Victorian woodland (1891–1914)**, and **Lost historic woods & orchards** in the sidebar — or click **View on OS 1888–1913** / **Orchards compare** to compare vanished Victorian orchards directly against surviving traditional orchards.
 
