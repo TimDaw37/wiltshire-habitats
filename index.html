@@ -216,12 +216,14 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
             </thead>
             <tbody>
               <tr><td>Orchards</td><td class="num">1,825 ha</td><td class="num">348 ha</td><td class="num chg-dn">−81%</td></tr>
-              <tr><td>Woodland</td><td class="num">26,152 ha</td><td class="num">35,107 ha</td><td class="num chg-up">+34%</td></tr>
-              <tr><td>Pure conifer</td><td class="num">739 ha</td><td class="num">5,374 ha</td><td class="num chg-up">7.3×</td></tr>
+              <tr><td>Woodland</td><td class="num">25,720 ha</td><td class="num">29,897 ha</td><td class="num chg-up">+16%</td></tr>
+              <tr><td>Conifer</td><td class="num">686 ha</td><td class="num">5,374 ha</td><td class="num chg-up">7.8×</td></tr>
             </tbody>
           </table>
           <div class="cmp-note">
-            1891–1914: Forestry Commission AI-digitised OS 6-inch (4,518 orchards; broadleaf+mixed+conifer). Today: Natural England PHI traditional orchards (1,206) &amp; NFI 2025 woodland (≥0.5 ha). Ancient Woodland: 12,671 ha (54% replanted).
+            Woodland and conifer compared like for like: blocks of 0.5 ha or more on both sides. 1891–1914: Forestry Commission AI-predicted woodland from the OS six-inch maps (broadleaf + mixed + conifer); no published error rate. Today: NFI 2025 stocked woodland (broadleaved, conifer, mixed, coppice); adding young trees gives 31,907 ha (+24%). Felled, ground-prep, shrub, low-density and assumed woodland are left out. Conifer row: pure conifer on both sides, mixed woods left out (the Victorian data does not split them).<br>
+            Orchards: every orchard on the Victorian maps (4,518) against the traditional orchards recorded by Natural England (1,206), which leaves out commercial orchards and is known to be incomplete.<br>
+            Ancient Woodland: 12,671 ha (54% replanted).
           </div>
           <div class="hab-actions" style="margin:0 0 8px">
             <button class="mini-btn" id="btn-os-cmp">View on OS 1888–1913</button>
@@ -308,6 +310,29 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
   'use strict';
 
   const NE = 'https://services.arcgis.com/JJzESW51TqeY9uat/arcgis/rest/services/';
+
+  // Every request gets a time limit, so one slow or dead source cannot leave a layer stuck loading.
+  const LIVE_TIMEOUT_MS = 15000;   // Natural England / Forestry Commission ArcGIS services
+  const LOCAL_TIMEOUT_MS = 30000;  // this site's own data files
+  function fetchT(url, ms, userSignal) {
+    const ctl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms);
+    const onUser = () => ctl.abort();
+    if (userSignal) {
+      if (userSignal.aborted) ctl.abort();
+      else userSignal.addEventListener('abort', onUser, { once: true });
+    }
+    return fetch(url, { signal: ctl.signal })
+      .catch((e) => {
+        if (timedOut) { const err = new Error('timed out'); err.name = 'TimeoutError'; throw err; }
+        throw e;
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        if (userSignal) userSignal.removeEventListener('abort', onUser);
+      });
+  }
   const NFI = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/National_Forest_Inventory_GB_2025/FeatureServer/0';
   const VHIST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Historic_Woodland_in_England/FeatureServer/0';
   const VLOST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Lost_Historic_Woodland/FeatureServer/0';
@@ -459,7 +484,7 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
 
   // County outline
   let countyLayer = null;
-  fetch('data/wiltshire-county.geojson')
+  fetchT('data/wiltshire-county.geojson', LOCAL_TIMEOUT_MS)
     .then((r) => (r.ok ? r.json() : null))
     .then((gj) => {
       if (!gj) return;
@@ -623,7 +648,7 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
       maxAllowableOffset: String(Math.max(1e-5, (mpp * 2) / mdeg))
     });
     try {
-      const r = await fetch(NE + 'Priority_Habitats_Inventory_England/FeatureServer/0/query?' + q, { signal: phiAbort.signal });
+      const r = await fetchT(NE + 'Priority_Habitats_Inventory_England/FeatureServer/0/query?' + q, LIVE_TIMEOUT_MS, phiAbort.signal);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (j.error) throw new Error(j.error.message || 'error');
@@ -637,7 +662,8 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
         ? `Showing ${phiFeatures.length} polygons (zoom in for full detail)`
         : `${phiFeatures.length} priority habitat polygons in view`;
     } catch (e) {
-      if (e.name !== 'AbortError') $('phi-status').textContent = 'Could not load Priority Habitats.';
+      if (e.name === 'TimeoutError') $('phi-status').textContent = 'Natural England did not respond in time. Pan or zoom to retry.';
+      else if (e.name !== 'AbortError') $('phi-status').textContent = 'Could not load Priority Habitats.';
     } finally {
       bumpBusy(-1);
     }
@@ -800,7 +826,7 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
       maxAllowableOffset: String(Math.max(1e-5, (mpp * 2) / mdeg))
     });
     try {
-      const r = await fetch(def.url + '/query?' + q, { signal: def.abort.signal });
+      const r = await fetchT(def.url + '/query?' + q, LIVE_TIMEOUT_MS, def.abort.signal);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (j.error) throw new Error(j.error.message || 'error');
@@ -815,7 +841,8 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
       def.haveZ = z;
       $(def.status).textContent = feats.length ? `${feats.length} in view` : 'None in this view';
     } catch (e) {
-      if (e.name !== 'AbortError') $(def.status).textContent = 'Could not load.';
+      if (e.name === 'TimeoutError') $(def.status).textContent = 'Source did not respond in time. Pan or zoom to retry.';
+      else if (e.name !== 'AbortError') $(def.status).textContent = 'Could not load.';
     } finally {
       bumpBusy(-1);
     }
@@ -1028,10 +1055,14 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
       const classNames = fsManifest.classNames || ['woodland', 'linear_woodland', 'copse', 'hedgerow', 'stone wall'];
       try {
         await Promise.all(toFetch.map(async (k) => {
-          const r = await fetch(fsManifest.grid.pathTemplate.replace('{key}', k));
-          if (!r.ok) { fsCellData.set(k, []); return; }
-          const j = await r.json();
-          fsCellData.set(k, decodeCompactCell(j, classNames));
+          try {
+            const r = await fetchT(fsManifest.grid.pathTemplate.replace('{key}', k), LOCAL_TIMEOUT_MS);
+            if (!r.ok) { fsCellData.set(k, []); return; }
+            const j = await r.json();
+            fsCellData.set(k, decodeCompactCell(j, classNames));
+          } catch (e) {
+            if ($('fs-status')) $('fs-status').textContent = 'Some cells did not load in time. Pan to retry.';
+          }
         }));
       } finally {
         bumpBusy(-1);
@@ -1116,7 +1147,7 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
       }
     };
 
-    fetch('data/farmscapes/source_gap.geojson')
+    fetchT('data/farmscapes/source_gap.geojson', LOCAL_TIMEOUT_MS)
       .then((r) => (r.ok ? r.json() : null))
       .then((gj) => {
         if (!gj) return;
@@ -1145,7 +1176,7 @@ html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"
     updateFarmscapes();
   }
 
-  fetch('data/farmscapes/manifest.json')
+  fetchT('data/farmscapes/manifest.json', LOCAL_TIMEOUT_MS)
     .then((r) => (r.ok ? r.json() : null))
     .then(initFarmscapesPanel)
     .catch(() => initFarmscapesPanel(null));
