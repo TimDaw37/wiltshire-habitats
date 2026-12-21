@@ -4,9 +4,11 @@ Interactive habitat map of Wiltshire combining live **Natural England** open dat
 
 **Live map:** https://timdaw37.github.io/wiltshire-habitats/
 
-## County-wide Farmscapes 2020 summary (Ceremonial Wiltshire + Swindon)
+## County-wide Farmscapes 2020 summary (87.7% of Wiltshire)
 
-Clipped to the ONS ceremonial county outline (`data/wiltshire-county.geojson`):
+Clipped to the ONS ceremonial county outline (`data/wiltshire-county.geojson`, 3,487.3 km²):
+
+> **Known source coverage gap (eastern Wiltshire — 416.9 km² / 12.3%):** Two UTM Zone 30U tiles (`raster_30U_75_44_53` and `raster_30U_75_45_53`) are absent from Google's Farmscapes 2020 v1.0 release (`projects/nature-trace/assets/farmscapes/england_v1_0` and `england_v1_0_vectorised`), covering Salisbury Plain East, Tidworth, Ludgershall, Collingbourne, Porton Down, and Boscombe Down. This exact footprint is shaded on the map (`data/farmscapes/source_gap.geojson`), and complete woodland and priority habitat coverage across 100% of Wiltshire is supplied by the **Forestry Commission NFI 2025** and **Natural England PHI** layers below.
 
 | Class | Polygons | Area |
 | :--- | ---: | ---: |
@@ -20,10 +22,12 @@ Clipped to the ONS ceremonial county outline (`data/wiltshire-county.geojson`):
 - **Zoom 10–14:** 1,942 transparent lossless WebP overview tiles (`tiles/farmscapes/{z}/{x}/{y}.webp`, 6.5 MB total).
 - **Zoom 15+:** 491 compact delta-encoded vector grid cells (`data/farmscapes/grid/{gx}_{gy}.json`, 40.2 MB total) with clickable polygons and per-class toggles.
 
-## Live Natural England layers (fetched on demand, OGL v3.0)
+## 100%-coverage county datasets (Forestry Commission & Natural England, OGL v3.0)
 
-- **Priority Habitats Inventory (England)** — colour-coded by Wiltshire habitat type (lowland calcareous grassland, deciduous woodland, floodplain grazing marsh, lowland meadows, semi-improved grassland, fens, reedbeds, heathland, traditional orchards, ponds) with interactive class filters and live hectare totals in view.
-- **Ancient Woodland Inventory (AWI)** — on by default to compare ancient woods against modern Farmscapes woodland.
+- **County Overview WebP tiles (zoom 10–13, `tiles/habitats_overview/`, 1.08 MB)** + **live clickable FeatureServers (zoom 12+):**
+  - **Natural England Priority Habitats Inventory (England):** 20,759 polygons (**59,097.2 ha** across 100% of Wiltshire — including **26,547 ha** lowland calcareous grassland, **21,840 ha** deciduous woodland, **2,256 ha** floodplain grazing marsh, **1,562 ha** lowland meadows, **348 ha** traditional orchards).
+  - **Forestry Commission National Forest Inventory (NFI) GB 2025:** 10,165 woodland polygons (**35,106.6 ha** across 100% of Wiltshire — **22,269 ha** broadleaved, **5,374 ha** conifer, **2,250 ha** mixed, **2,010 ha** young trees).
+- **Ancient Woodland Inventory (AWI)** — on by default to compare ancient woods against modern woodland.
 - **Sites of Special Scientific Interest (SSSI)**
 - **National Landscapes (AONB)** — North Wessex Downs, Cranborne Chase, Cotswolds.
 - **CRoW Access Land**

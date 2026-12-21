@@ -1,0 +1,105 @@
+{
+  "generatedUtc": "2026-12-21T09:46:09Z",
+  "tiles": {
+    "urlTemplate": "tiles/habitats_overview/{z}/{x}/{y}.webp",
+    "minZoom": 10,
+    "maxZoom": 13,
+    "tileCount": 611
+  },
+  "nfi2025": {
+    "totalCount": 10165,
+    "totalAreaHa": 35106.6,
+    "byType": {
+      "Assumed woodland": {
+        "count": 528,
+        "areaHa": 1233.2
+      },
+      "Broadleaved": {
+        "count": 5499,
+        "areaHa": 22268.7
+      },
+      "Conifer": {
+        "count": 1142,
+        "areaHa": 5374.3
+      },
+      "Coppice": {
+        "count": 2,
+        "areaHa": 4.1
+      },
+      "Felled": {
+        "count": 491,
+        "areaHa": 1218.7
+      },
+      "Ground prep": {
+        "count": 107,
+        "areaHa": 284.5
+      },
+      "Low density": {
+        "count": 26,
+        "areaHa": 121.4
+      },
+      "Mixed mainly broadleaved": {
+        "count": 563,
+        "areaHa": 959.7
+      },
+      "Mixed mainly conifer": {
+        "count": 680,
+        "areaHa": 1290.0
+      },
+      "Shrub": {
+        "count": 193,
+        "areaHa": 342.1
+      },
+      "Young trees": {
+        "count": 934,
+        "areaHa": 2009.8
+      }
+    }
+  },
+  "phi": {
+    "totalCount": 20759,
+    "totalAreaHa": 59097.2,
+    "byHabitat": {
+      "Deciduous woodland": {
+        "count": 9659,
+        "areaHa": 21839.5
+      },
+      "Floodplain grazing marsh": {
+        "count": 630,
+        "areaHa": 2256.0
+      },
+      "Good quality semi-improved": {
+        "count": 358,
+        "areaHa": 2170.9
+      },
+      "Lowland calcareous grassland": {
+        "count": 6019,
+        "areaHa": 26547.0
+      },
+      "Lowland fens & reedbeds": {
+        "count": 133,
+        "areaHa": 120.4
+      },
+      "Lowland heath & acid grass": {
+        "count": 30,
+        "areaHa": 29.1
+      },
+      "Lowland meadows": {
+        "count": 555,
+        "areaHa": 1561.8
+      },
+      "Ponds & other habitats": {
+        "count": 2117,
+        "areaHa": 4163.7
+      },
+      "Purple moor & rush pastures": {
+        "count": 52,
+        "areaHa": 61.0
+      },
+      "Traditional orchard": {
+        "count": 1206,
+        "areaHa": 347.8
+      }
+    }
+  }
+}
