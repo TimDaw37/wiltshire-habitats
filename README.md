@@ -32,7 +32,7 @@ Clipped to the ONS ceremonial county outline (`data/wiltshire-county.geojson`, 3
 - **National Landscapes (AONB)** — North Wessex Downs, Cranborne Chase, Cotswolds.
 - **CRoW Access Land**
 
-Basemaps: **Esri World Imagery**, **CartoDB Light**, **OpenTopoMap**, and **Historic OS Six-inch (1888–1913)** (NLS).
+Basemaps: **Esri World Imagery**, **Esri Light Gray Canvas**, **OpenTopoMap**, and **Historic OS Six-inch (1888–1913)** (NLS).
 
 ## Reproducing the Earth Engine build
 

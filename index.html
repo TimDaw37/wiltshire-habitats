@@ -279,9 +279,10 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       opts: { maxZoom: 19, maxNativeZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }
     },
     {
-      id: 'light', name: 'Light (Carto)',
-      url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      opts: { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap contributors, © CARTO' }
+      id: 'light', name: 'Light Canvas (Esri)',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      refUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      opts: { maxZoom: 19, maxNativeZoom: 16, attribution: 'Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors' }
     },
     {
       id: 'topo', name: 'OpenTopoMap',
@@ -318,7 +319,9 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
   function setBasemap(id) {
     const def = BASEMAPS.find((b) => b.id === id) || BASEMAPS[0];
     if (currentBase) map.removeLayer(currentBase);
-    currentBase = L.tileLayer(def.url, def.opts).addTo(map);
+    currentBase = def.refUrl
+      ? L.layerGroup([L.tileLayer(def.url, def.opts), L.tileLayer(def.refUrl, { ...def.opts, attribution: '' })]).addTo(map)
+      : L.tileLayer(def.url, def.opts).addTo(map);
     bmHost.querySelectorAll('.bm').forEach((el) => el.classList.toggle('active', el.dataset.id === def.id));
   }
   BASEMAPS.forEach((b) => {
