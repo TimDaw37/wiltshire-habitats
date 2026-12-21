@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wiltshire Habitats — Priority Habitats &amp; Farmscapes 2020</title>
-<meta name="description" content="Interactive habitat map of Wiltshire combining Natural England Priority Habitats Inventory, Ancient Woodland, SSSIs, and Google Earth Engine Farmscapes 2020 Vectorised (hedgerows, copses, woodland, stone walls).">
+<title>Wiltshire Habitats — Priority Habitats, Farmscapes 2020 &amp; Victorian OS</title>
+<meta name="description" content="Interactive habitat map of Wiltshire combining Natural England Priority Habitats Inventory, Forestry Commission NFI 2025, Victorian OS (1891–1914) woodlands & orchards, and Google Earth Engine Farmscapes 2020 Vectorised.">
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link rel="preconnect" href="https://services.arcgis.com" crossorigin>
+<link rel="preconnect" href="https://services2.arcgis.com" crossorigin>
+<link rel="preconnect" href="https://mapseries-tilesets.s3.amazonaws.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{
@@ -15,118 +19,132 @@
   --line:#dfe3dc;
   --accent:#1f6f4a;
   --accent-soft:#e8f3ed;
-  --warn:#9a5b13;
   --warn-bg:#fef7ea;
-  --shadow:0 8px 28px rgba(17,24,20,.11);
+  --shadow:0 8px 28px rgba(17,24,20,.12);
   --r:10px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+html,body{margin:0;height:100%;font:13px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 #app{display:flex;height:100%;width:100%;overflow:hidden}
 #sidebar{
-  width:345px;max-width:88vw;background:var(--panel);border-right:1px solid var(--line);
+  width:348px;max-width:90vw;background:var(--panel);border-right:1px solid var(--line);
   display:flex;flex-direction:column;z-index:1000;box-shadow:var(--shadow);
-  transition:transform .22s ease;
+  transition:transform .2s ease;
 }
 #sidebar.collapsed{position:absolute;top:0;bottom:0;left:0;transform:translateX(-102%)}
-.sb-head{padding:14px 16px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fbfbf8,#f4f7f3)}
-.sb-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.sb-head h1{margin:0;font-size:17px;line-height:1.2;letter-spacing:-.01em;color:#143625}
-.sb-head p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.sb-head{padding:12px 14px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fbfbf8,#f4f7f3)}
+.sb-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sb-head h1{margin:0;font-size:16.5px;line-height:1.2;letter-spacing:-.01em;color:#143625}
+.sb-sub{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.jump-row{display:flex;gap:6px;margin-top:9px;align-items:center}
+.jump-sel{
+  flex:1;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;
+  padding:5px 8px;font:inherit;font-size:12.2px;cursor:pointer;
+}
 .icon-btn{
   border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;
   padding:4px 8px;cursor:pointer;font-size:12px;line-height:1.2;flex-shrink:0;
 }
 .icon-btn:hover{background:#f0f3ee}
-#open-sb{
-  position:fixed;top:12px;left:12px;z-index:990;display:none;
-  border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;
-  padding:7px 11px;font-weight:600;cursor:pointer;box-shadow:var(--shadow);
+.tabs{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:8px 12px;
+  border-bottom:1px solid var(--line);background:#fafbf9;
 }
-#sidebar.collapsed + #map-wrap #open-sb{display:inline-flex;align-items:center;gap:6px}
-.sb-body{flex:1;overflow-y:auto;padding:12px 14px 18px}
-.sec{margin-bottom:14px;border:1px solid var(--line);border-radius:var(--r);background:#fff;overflow:hidden}
-.sec summary{
-  list-style:none;cursor:pointer;padding:9px 12px;font-weight:650;font-size:12.5px;
-  text-transform:uppercase;letter-spacing:.04em;color:#2c3d34;background:#f8faf7;
-  border-bottom:1px solid transparent;display:flex;align-items:center;justify-content:space-between;
+.tab{
+  border:1px solid transparent;background:transparent;color:var(--muted);border-radius:7px;
+  padding:6px 4px;font-size:12px;font-weight:600;cursor:pointer;transition:all .12s;
 }
-.sec[open] summary{border-bottom-color:var(--line)}
-.sec summary::after{content:"▾";font-size:12px;color:var(--muted)}
-.sec:not([open]) summary::after{content:"▸"}
-.sec-in{padding:10px 12px}
-.row{display:flex;align-items:center;gap:8px;margin:6px 0}
-.row label{display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;font-size:13px}
-.row input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
-.meta{font-size:11.5px;color:var(--muted);margin:-2px 0 8px 23px;line-height:1.35}
-.pill-grid{display:flex;flex-wrap:wrap;gap:5px}
-.jump{
-  border:1px solid var(--line);background:#f9faf8;color:#23352b;border-radius:999px;
-  padding:4px 9px;font-size:11.8px;cursor:pointer;transition:background .12s,border-color .12s;
-}
-.jump:hover{background:var(--accent-soft);border-color:#9bc7b0}
-.bm-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.bm{
-  border:1px solid var(--line);background:#fbfcfa;border-radius:7px;padding:6px 8px;
-  font-size:12px;text-align:left;cursor:pointer;color:var(--ink);
-}
-.bm.active{background:var(--accent-soft);border-color:var(--accent);color:#143e2a;font-weight:600}
-.sw{width:12px;height:12px;border-radius:3px;display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.22)}
-.hab-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.tab:hover{background:#eef3ee;color:var(--ink)}
+.tab.active{background:var(--accent-soft);border-color:#b3d6c3;color:#14432d}
+.sb-body{flex:1;overflow-y:auto;padding:10px 12px 14px}
+.pane{display:none}
+.pane.active{display:block}
+.card{margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:10px 11px}
+.card-h{font-weight:700;font-size:11.2px;text-transform:uppercase;letter-spacing:.04em;color:#2c3d34;margin:0 0 7px}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.row label{display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;font-size:12.8px}
+.row input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer;flex-shrink:0}
+.meta{font-size:11.2px;color:var(--muted);margin:-2px 0 7px 23px;line-height:1.35}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.22)}
+.hab-list{display:flex;flex-direction:column;gap:2px;margin-top:5px}
 .hab-item{
   display:flex;align-items:center;gap:7px;padding:3px 6px;border-radius:6px;
-  cursor:pointer;font-size:12.2px;user-select:none;border:1px solid transparent;
+  cursor:pointer;font-size:12px;user-select:none;
 }
-.hab-item:hover{background:#f5f7f4}
-.hab-item.off{opacity:.42;text-decoration:line-through}
+.hab-item:hover{background:#f4f7f3}
+.hab-item.off{opacity:.4;text-decoration:line-through}
 .hab-item .cnt{margin-left:auto;font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)}
-.hab-actions{display:flex;gap:6px;margin-top:6px}
+.hab-actions{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
 .mini-btn{
   border:1px solid var(--line);background:#f8faf7;color:var(--ink);border-radius:6px;
-  padding:3px 8px;font-size:11.5px;cursor:pointer;
+  padding:3px 8px;font-size:11.3px;cursor:pointer;font-weight:500;
 }
-.mini-btn:hover{background:#edf2ec}
+.mini-btn:hover{background:var(--accent-soft);border-color:#9bc7b0}
 .status-box{
   border:1px solid #ead3a8;background:var(--warn-bg);color:#653b0b;border-radius:8px;
-  padding:9px 10px;font-size:12px;line-height:1.4;
-}
-.status-box code{
-  display:block;margin-top:6px;padding:6px 7px;background:#fff;border:1px solid #e6d7bd;
-  border-radius:5px;font-size:11px;color:#27312c;overflow-x:auto;white-space:pre;
+  padding:7px 9px;font-size:11.4px;line-height:1.38;margin-bottom:7px;
 }
 .ready-box{
   border:1px solid #b5d8c4;background:var(--accent-soft);color:#14432d;border-radius:8px;
-  padding:8px 10px;font-size:12px;margin-bottom:8px;
+  padding:7px 9px;font-size:11.8px;margin-bottom:7px;
 }
-.slider-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+.slider-row{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11.5px;color:var(--muted)}
 .slider-row input{flex:1;accent-color:var(--accent)}
 .cmp-tbl{width:100%;border-collapse:collapse;font-size:11.6px;margin:2px 0 8px}
-.cmp-tbl th,.cmp-tbl td{padding:4px 5px;border-bottom:1px solid #edf0eb;text-align:left;font-variant-numeric:tabular-nums}
-.cmp-tbl th{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:650}
+.cmp-tbl th,.cmp-tbl td{padding:4px 4px;border-bottom:1px solid #edf0eb;text-align:left;font-variant-numeric:tabular-nums}
+.cmp-tbl th{font-size:10.3px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:650}
 .cmp-tbl td.num,.cmp-tbl th.num{text-align:right}
 .chg-dn{color:#be123c;font-weight:700}
 .chg-up{color:#15803d;font-weight:700}
 .cmp-note{font-size:11px;color:var(--muted);line-height:1.35;margin-bottom:8px}
+.sb-foot{
+  padding:8px 12px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted);
+  background:#fafaf7;line-height:1.32;
+}
 #map-wrap{position:relative;flex:1;height:100%}
 #map{width:100%;height:100%}
+#open-sb{
+  position:absolute;top:12px;left:12px;z-index:990;display:none;
+  border:1px solid var(--line);background:rgba(255,255,255,.96);color:var(--ink);border-radius:8px;
+  padding:7px 11px;font-weight:600;cursor:pointer;box-shadow:var(--shadow);
+}
+#sidebar.collapsed + #map-wrap #open-sb{display:inline-flex;align-items:center;gap:6px}
+#bm-float{
+  position:absolute;top:12px;right:12px;z-index:900;display:flex;gap:3px;padding:3px;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border:1px solid var(--line);
+  border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.1);
+}
+.bmf{
+  border:0;background:transparent;color:#334139;border-radius:6px;padding:5px 9px;
+  font-size:11.8px;font-weight:600;cursor:pointer;transition:background .12s,color .12s;
+}
+.bmf:hover{background:#eef3ee}
+.bmf.active{background:var(--accent);color:#fff}
+#busy{
+  position:absolute;top:52px;right:12px;z-index:900;display:none;align-items:center;gap:6px;
+  background:rgba(20,54,37,.92);color:#fff;border-radius:999px;padding:4px 10px;
+  font-size:11.5px;font-weight:500;box-shadow:0 3px 10px rgba(0,0,0,.16);pointer-events:none;
+}
+#busy.show{display:inline-flex}
+.spin{
+  width:11px;height:11px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
+  border-radius:50%;animation:sp .7s linear infinite;
+}
+@keyframes sp{to{transform:rotate(360deg)}}
 #hud{
-  position:absolute;right:12px;bottom:28px;z-index:800;background:rgba(255,255,255,.94);
+  position:absolute;right:12px;bottom:26px;z-index:800;background:rgba(255,255,255,.93);
   backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:8px;
-  padding:6px 10px;font-size:11.8px;color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.08);
+  padding:5px 9px;font-size:11.3px;color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.08);
   pointer-events:none;font-variant-numeric:tabular-nums;
 }
-.sb-foot{
-  padding:9px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);
-  background:#fafaf7;line-height:1.35;
-}
-.sb-foot a{color:var(--accent);text-decoration:none}
-.sb-foot a:hover{text-decoration:underline}
 .leaflet-popup-content{font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:10px 13px}
-.pop-k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2px}
+.pop-k{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2px}
 .pop-t{font-weight:700;font-size:14px;color:#143625;margin-bottom:4px}
 .pop-row{font-size:12px;color:#334139;margin:2px 0}
 @media (max-width:760px){
   #sidebar{position:absolute;top:0;bottom:0;left:0;width:315px}
+  #bm-float{top:auto;bottom:58px;right:10px}
+  #busy{top:12px;right:12px}
 }
 </style>
 </head>
@@ -137,54 +155,61 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       <div class="sb-top">
         <div>
           <h1>Wiltshire Habitats</h1>
-          <p>Priority Habitats Inventory + Farmscapes 2020</p>
+          <div class="sb-sub">Farmscapes 2020 · Natural England · Victorian OS</div>
         </div>
         <button class="icon-btn" id="close-sb" title="Hide panel">✕</button>
       </div>
+      <div class="jump-row">
+        <select id="jump-sel" class="jump-sel" aria-label="Jump to Wiltshire location"></select>
+        <button class="icon-btn" id="btn-fit" title="Reset to all Wiltshire">County</button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="habitats" role="tab">Habitats</button>
+      <button class="tab" data-tab="victorian" role="tab">1891–1914</button>
+      <button class="tab" data-tab="designations" role="tab">Designations</button>
     </div>
 
     <div class="sb-body">
-      <details class="sec" open>
-        <summary>Jump to Wiltshire</summary>
-        <div class="sec-in pill-grid" id="jumps"></div>
-      </details>
+      <!-- TAB 1: HABITATS -->
+      <div class="pane active" id="pane-habitats">
+        <div class="card" id="fs-panel">
+          <div class="card-h">Farmscapes 2020 (25 cm)</div>
+          <div class="meta" style="margin-left:0">Loading manifest…</div>
+        </div>
 
-      <details class="sec" open>
-        <summary>Natural England Priority Habitats</summary>
-        <div class="sec-in">
+        <div class="card">
+          <div class="card-h">Priority Habitats &amp; County Woods</div>
           <div class="row">
-            <label><input type="checkbox" id="ly-overview" checked> <strong>100% County Overview (PHI + NFI Woods)</strong></label>
+            <label><input type="checkbox" id="ly-overview" checked> <strong>100% County Overview (PHI + NFI)</strong></label>
           </div>
-          <div class="meta" id="ov-status">Zoom 10–13 · covers 100% of Wiltshire including eastern gap</div>
+          <div class="meta" id="ov-status">Zoom 10–13 · instant WebP tiles across 100% of Wiltshire</div>
+
           <div class="row">
             <label><input type="checkbox" id="ly-phi" checked> <strong>Live Priority Habitats (clickable)</strong></label>
           </div>
-          <div class="meta" id="phi-status">Zoom 12+ · loading live from Natural England</div>
+          <div class="meta" id="phi-status">Zoom 13+ · Natural England OGL</div>
+
           <div class="hab-actions">
             <button class="mini-btn" id="phi-all">All</button>
             <button class="mini-btn" id="phi-chalk">Chalk &amp; meadows</button>
             <button class="mini-btn" id="phi-woods">Woodland</button>
-            <button class="mini-btn" id="phi-wet">Wetland &amp; marsh</button>
+            <button class="mini-btn" id="phi-wet">Wetland</button>
           </div>
           <div class="hab-list" id="phi-legend"></div>
           <div class="slider-row">
-            <span>Fill opacity</span>
+            <span>PHI fill opacity</span>
             <input type="range" id="phi-opacity" min="0.1" max="0.85" step="0.05" value="0.45">
             <span id="phi-op-val">45%</span>
           </div>
         </div>
-      </details>
+      </div>
 
-      <details class="sec" open>
-        <summary>Farmscapes 2020 (25 cm Vectorised)</summary>
-        <div class="sec-in" id="fs-panel">
-          <div class="meta" style="margin-left:0">Checking <code>data/farmscapes/manifest.json</code>…</div>
-        </div>
-      </details>
-
-      <details class="sec" open>
-        <summary>Victorian OS (1891–1914) vs Today</summary>
-        <div class="sec-in">
+      <!-- TAB 2: VICTORIAN 1891-1914 -->
+      <div class="pane" id="pane-victorian">
+        <div class="card">
+          <div class="card-h">Victorian OS (1891–1914) vs Today</div>
           <table class="cmp-tbl">
             <thead>
               <tr><th>Wiltshire</th><th class="num">1891–1914</th><th class="num">Today</th><th class="num">Change</th></tr>
@@ -196,46 +221,54 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
             </tbody>
           </table>
           <div class="cmp-note">
-            1891–1914: Forestry Commission AI-digitised OS 6-inch (4,518 orchards; core broadleaf+mixed+conifer). Today: Natural England PHI traditional orchards (1,206) &amp; NFI 2025 woodland (≥0.5 ha). AWI: 12,671 ha (54% replanted).
+            1891–1914: Forestry Commission AI-digitised OS 6-inch (4,518 orchards; broadleaf+mixed+conifer). Today: Natural England PHI traditional orchards (1,206) &amp; NFI 2025 woodland (≥0.5 ha). Ancient Woodland: 12,671 ha (54% replanted).
           </div>
           <div class="hab-actions" style="margin:0 0 8px">
             <button class="mini-btn" id="btn-os-cmp">View on OS 1888–1913</button>
             <button class="mini-btn" id="btn-orch-cmp">Orchards compare</button>
           </div>
+
           <div class="row">
             <label><input type="checkbox" id="ly-vorch"> <span class="sw" style="background:#e11d48"></span> Victorian orchards (1891–1914)</label>
           </div>
-          <div class="meta" id="vorch-status">Off · z10–13 overview + z12+ clickable polygons</div>
+          <div class="meta" id="vorch-status">Off · z10–13 overview + z13+ clickable</div>
 
           <div class="row">
             <label><input type="checkbox" id="ly-vwood"> <span class="sw" style="background:#7e22ce"></span> Victorian woodland (1891–1914)</label>
           </div>
-          <div class="meta" id="vwood-status">Off · z10–13 overview + z12+ clickable polygons</div>
+          <div class="meta" id="vwood-status">Off · z10–13 overview + z13+ clickable</div>
 
           <div class="row">
             <label><input type="checkbox" id="ly-vlost"> <span class="sw" style="background:rgba(225,29,72,.2);border:1.5px dashed #be123c"></span> Lost historic woods &amp; orchards</label>
           </div>
-          <div class="meta" id="vlost-status">Zoom 12+ · 1891–1914 features absent from modern NFI</div>
+          <div class="meta" id="vlost-status">Zoom 13+ · 1891–1914 features absent from modern NFI</div>
         </div>
-      </details>
-
-      <details class="sec" open>
-        <summary>Designations &amp; Context</summary>
-        <div class="sec-in">
-          <div class="row">
-            <label><input type="checkbox" id="ly-nfi" checked> <span class="sw" style="background:#0f766e"></span> NFI 2025 Woodland (Forestry Comm.)</label>
+        <div class="card">
+          <div class="card-h">Quick tip</div>
+          <div class="cmp-note" style="margin:0">
+            Press <strong>Space</strong> anytime to blink between <strong>Aerial</strong> and <strong>OS 1888–1913</strong>, or keys <strong>1–4</strong> to switch basemaps.
           </div>
-          <div class="meta" id="nfi-status">Zoom 12+ · 100% Wiltshire cover (Broadleaved / Conifer)</div>
+        </div>
+      </div>
 
+      <!-- TAB 3: DESIGNATIONS -->
+      <div class="pane" id="pane-designations">
+        <div class="card">
+          <div class="card-h">Woodland &amp; Conservation Layers</div>
           <div class="row">
             <label><input type="checkbox" id="ly-awi" checked> <span class="sw" style="background:#14532d"></span> Ancient woodland (AWI)</label>
           </div>
-          <div class="meta" id="awi-status">Zoom 12+ · Natural England OGL</div>
+          <div class="meta" id="awi-status">Zoom 13+ · Natural England OGL</div>
+
+          <div class="row">
+            <label><input type="checkbox" id="ly-nfi"> <span class="sw" style="background:#0f766e"></span> NFI 2025 Woodland (live)</label>
+          </div>
+          <div class="meta" id="nfi-status">Zoom 13+ · Broadleaved / Conifer (already in z10–13 overview)</div>
 
           <div class="row">
             <label><input type="checkbox" id="ly-sssi"> <span class="sw" style="background:#0f766e"></span> SSSIs</label>
           </div>
-          <div class="meta" id="sssi-status">Zoom 11+ · Natural England OGL</div>
+          <div class="meta" id="sssi-status">Zoom 12+ · Natural England OGL</div>
 
           <div class="row">
             <label><input type="checkbox" id="ly-aonb"> <span class="sw" style="background:#0284c7"></span> National Landscapes (AONB)</label>
@@ -251,24 +284,21 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
             <label><input type="checkbox" id="ly-county" checked> <span class="sw" style="background:transparent;border:2px dashed #1f2937"></span> Wiltshire county boundary</label>
           </div>
         </div>
-      </details>
-
-      <details class="sec">
-        <summary>Basemap</summary>
-        <div class="sec-in bm-grid" id="basemaps"></div>
-      </details>
+      </div>
     </div>
 
     <div class="sb-foot">
-      Natural England PHI, AWI, SSSI, CRoW &amp; AONB © Natural England (OGL v3.0). National Forest Inventory GB 2025 &amp; Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0). County outline © ONS/OS (OGL).
-      Farmscapes 2020 Vectorised (CC-BY 4.0) — <em>This dataset is produced by Google</em>.
+      Natural England PHI, AWI, SSSI, CRoW &amp; AONB © Natural England (OGL v3.0). NFI GB 2025 &amp; Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0). County © ONS/OS (OGL).
+      Farmscapes 2020 (CC-BY 4.0) — <em>This dataset is produced by Google</em>.
     </div>
   </aside>
 
   <div id="map-wrap">
     <button id="open-sb">☰ Layers</button>
+    <div id="bm-float" role="group" aria-label="Basemap"></div>
+    <div id="busy"><span class="spin"></span><span id="busy-txt">Loading…</span></div>
     <div id="map"></div>
-    <div id="hud">Zoom 13 · Wiltshire</div>
+    <div id="hud">Zoom 10 · Wiltshire</div>
   </div>
 </div>
 
@@ -278,10 +308,28 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
   'use strict';
 
   const NE = 'https://services.arcgis.com/JJzESW51TqeY9uat/arcgis/rest/services/';
+  const NFI = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/National_Forest_Inventory_GB_2025/FeatureServer/0';
+  const VHIST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Historic_Woodland_in_England/FeatureServer/0';
+  const VLOST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Lost_Historic_Woodland/FeatureServer/0';
+
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // Habitat colour taxonomy tailored to Wiltshire's Priority Habitats Inventory
+  // Global busy indicator for concurrent network loads
+  let inflight = 0;
+  function bumpBusy(delta) {
+    inflight = Math.max(0, inflight + delta);
+    $('busy').classList.toggle('show', inflight > 0);
+  }
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + btn.dataset.tab));
+    };
+  });
+
   const PHI_GROUPS = [
     { key: 'calc',   label: 'Lowland calcareous grassland',       color: '#84cc16', match: /calcareous grassland/i },
     { key: 'dwood',  label: 'Deciduous woodland',                 color: '#15803d', match: /deciduous woodland/i },
@@ -304,43 +352,44 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
   ];
 
   const JUMPS = [
-    { name: 'All Wiltshire',          lat: 51.325, lng: -1.915, z: 10 },
-    { name: 'Savernake Forest',       lat: 51.396, lng: -1.694, z: 13 },
-    { name: 'Great Ridge Wood',       lat: 51.128, lng: -2.102, z: 14 },
-    { name: 'West Woods',             lat: 51.385, lng: -1.785, z: 14 },
-    { name: 'Bentley Wood',           lat: 51.078, lng: -1.668, z: 14 },
-    { name: 'Bradon Forest',          lat: 51.592, lng: -1.945, z: 13 },
-    { name: 'Stonehenge & Plain',     lat: 51.185, lng: -1.825, z: 13 },
-    { name: 'Avebury & Downs',        lat: 51.430, lng: -1.825, z: 13 },
-    { name: 'Avon Valley (Salisbury)',lat: 51.055, lng: -1.785, z: 14 },
-    { name: 'Cranborne Chase',        lat: 50.995, lng: -2.015, z: 13 }
+    { name: 'Jump to Wiltshire place…', lat: 51.325, lng: -1.915, z: 10 },
+    { name: 'All Wiltshire (county)',   lat: 51.325, lng: -1.915, z: 10 },
+    { name: 'Savernake Forest',         lat: 51.396, lng: -1.694, z: 13 },
+    { name: 'Great Ridge Wood',         lat: 51.128, lng: -2.102, z: 14 },
+    { name: 'West Woods',               lat: 51.385, lng: -1.785, z: 14 },
+    { name: 'Bentley Wood',             lat: 51.078, lng: -1.668, z: 14 },
+    { name: 'Bradon Forest',            lat: 51.592, lng: -1.945, z: 13 },
+    { name: 'Stonehenge & Plain',       lat: 51.185, lng: -1.825, z: 13 },
+    { name: 'Avebury & Downs',          lat: 51.430, lng: -1.825, z: 13 },
+    { name: 'Avon Valley (Salisbury)',  lat: 51.055, lng: -1.785, z: 14 },
+    { name: 'Cranborne Chase',          lat: 50.995, lng: -2.015, z: 13 },
+    { name: 'Devizes & Vale of Pewsey', lat: 51.352, lng: -1.995, z: 13 }
   ];
 
   const BASEMAPS = [
     {
-      id: 'sat', name: 'Aerial (Esri)',
+      id: 'sat', name: 'Aerial',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      opts: { maxZoom: 19, maxNativeZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }
+      opts: { maxZoom: 19, maxNativeZoom: 19, keepBuffer: 4, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }
     },
     {
-      id: 'light', name: 'Light Canvas (Esri)',
+      id: 'light', name: 'Light',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
       refUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-      opts: { maxZoom: 19, maxNativeZoom: 16, attribution: 'Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors' }
+      opts: { maxZoom: 19, maxNativeZoom: 16, keepBuffer: 4, attribution: 'Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors' }
     },
     {
-      id: 'topo', name: 'OpenTopoMap',
+      id: 'topo', name: 'Topo',
       url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-      opts: { maxZoom: 18, maxNativeZoom: 17, attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' }
+      opts: { maxZoom: 18, maxNativeZoom: 17, keepBuffer: 3, attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' }
     },
     {
-      id: 'os6', name: 'OS 6-inch (1888–1913)',
+      id: 'os6', name: 'OS 1888',
       url: 'https://mapseries-tilesets.s3.amazonaws.com/os/6inchsecond/{z}/{x}/{y}.png',
-      opts: { minZoom: 10, maxZoom: 18, maxNativeZoom: 17, attribution: 'Historic OS Six-inch 1888–1913 © NLS (CC-BY)' }
+      opts: { minZoom: 10, maxZoom: 18, maxNativeZoom: 17, keepBuffer: 4, attribution: 'Historic OS Six-inch 1888–1913 © NLS (CC-BY)' }
     }
   ];
 
-  // Parse initial hash #z/lat/lng
   let initView = { lat: 51.325, lng: -1.915, z: 10 };
   const hm = location.hash.match(/^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
   if (hm) initView = { z: Number(hm[1]), lat: Number(hm[2]), lng: Number(hm[3]) };
@@ -350,47 +399,63 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     zoom: initView.z,
     minZoom: 8,
     maxZoom: 19,
-    preferCanvas: true
+    preferCanvas: true,
+    zoomDelta: 1,
+    wheelDebounceTime: 60
   });
   L.control.scale({ imperial: false, metric: true, position: 'bottomleft' }).addTo(map);
+  const canvasRenderer = L.canvas({ padding: 0.35 });
 
-  // Canvas renderer for snappy polygon rendering
-  const canvasRenderer = L.canvas({ padding: 0.4 });
-
-  // Basemap switching
+  // Floating basemap bar + keyboard shortcuts (1-4, Space to toggle Aerial <-> OS 1888)
   let currentBase = null;
-  const bmHost = $('basemaps');
+  let currentBaseId = 'sat';
+  const bmFloat = $('bm-float');
   function setBasemap(id) {
     const def = BASEMAPS.find((b) => b.id === id) || BASEMAPS[0];
+    if (currentBase && currentBaseId === def.id) return;
     if (currentBase) map.removeLayer(currentBase);
     currentBase = def.refUrl
       ? L.layerGroup([L.tileLayer(def.url, def.opts), L.tileLayer(def.refUrl, { ...def.opts, attribution: '' })]).addTo(map)
       : L.tileLayer(def.url, def.opts).addTo(map);
-    bmHost.querySelectorAll('.bm').forEach((el) => el.classList.toggle('active', el.dataset.id === def.id));
+    currentBaseId = def.id;
+    bmFloat.querySelectorAll('.bmf').forEach((el) => el.classList.toggle('active', el.dataset.id === def.id));
   }
-  BASEMAPS.forEach((b) => {
+  BASEMAPS.forEach((b, idx) => {
     const btn = document.createElement('button');
-    btn.className = 'bm';
+    btn.className = 'bmf';
     btn.dataset.id = b.id;
+    btn.title = `${b.name} (key ${idx + 1})`;
     btn.textContent = b.name;
     btn.onclick = () => setBasemap(b.id);
-    bmHost.appendChild(btn);
+    bmFloat.appendChild(btn);
   });
   setBasemap('sat');
 
-  // Sidebar collapse
-  $('close-sb').onclick = () => { $('sidebar').classList.add('collapsed'); setTimeout(() => map.invalidateSize(), 240); };
-  $('open-sb').onclick = () => { $('sidebar').classList.remove('collapsed'); setTimeout(() => map.invalidateSize(), 240); };
-
-  // Wiltshire quick jumps
-  const jumpHost = $('jumps');
-  JUMPS.forEach((j) => {
-    const btn = document.createElement('button');
-    btn.className = 'jump';
-    btn.textContent = j.name;
-    btn.onclick = () => map.setView([j.lat, j.lng], j.z);
-    jumpHost.appendChild(btn);
+  document.addEventListener('keydown', (e) => {
+    if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+    if (e.key >= '1' && e.key <= '4') setBasemap(BASEMAPS[Number(e.key) - 1].id);
+    else if (e.code === 'Space') {
+      e.preventDefault();
+      setBasemap(currentBaseId === 'os6' ? 'sat' : 'os6');
+    }
   });
+
+  // Sidebar collapse + jump dropdown
+  $('close-sb').onclick = () => { $('sidebar').classList.add('collapsed'); setTimeout(() => map.invalidateSize(), 220); };
+  $('open-sb').onclick = () => { $('sidebar').classList.remove('collapsed'); setTimeout(() => map.invalidateSize(), 220); };
+
+  const jumpSel = $('jump-sel');
+  JUMPS.forEach((j, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = j.name;
+    jumpSel.appendChild(opt);
+  });
+  jumpSel.onchange = () => {
+    const j = JUMPS[Number(jumpSel.value)];
+    if (j && Number(jumpSel.value) > 0) map.setView([j.lat, j.lng], j.z);
+  };
+  $('btn-fit').onclick = () => { jumpSel.value = '0'; map.setView([51.325, -1.915], 10); };
 
   // County outline
   let countyLayer = null;
@@ -400,7 +465,7 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       if (!gj) return;
       countyLayer = L.geoJSON(gj, {
         interactive: false,
-        style: { color: '#1f2937', weight: 2.2, dashArray: '6 5', fill: false, opacity: 0.85 }
+        style: { color: '#1f2937', weight: 2.1, dashArray: '6 5', fill: false, opacity: 0.85 }
       });
       if ($('ly-county').checked) countyLayer.addTo(map);
     })
@@ -413,11 +478,8 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
 
   // --- 100%-coverage Wiltshire County Overview (PHI + NFI 2025 Woodland, zoom 10-13) ---
   const overviewTiles = L.tileLayer('tiles/habitats_overview/{z}/{x}/{y}.webp', {
-    minZoom: 10,
-    maxZoom: 13,
-    maxNativeZoom: 13,
-    opacity: 0.72,
-    zIndex: 250,
+    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.72, zIndex: 250,
+    keepBuffer: 4, updateWhenIdle: false,
     attribution: 'County overview: Natural England PHI & Forestry Commission NFI 2025 (OGL v3.0)'
   });
   function updateOverviewLayer() {
@@ -425,15 +487,26 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     const z = map.getZoom();
     if (on && z <= 13) {
       if (!map.hasLayer(overviewTiles)) overviewTiles.addTo(map);
-      $('ov-status').textContent = 'Showing 100% Wiltshire PHI + NFI 2025 woodland tiles (z10–13)';
+      $('ov-status').textContent = 'Active (z10–13 WebP) · 100% Wiltshire PHI + NFI woods';
     } else {
       if (map.hasLayer(overviewTiles)) map.removeLayer(overviewTiles);
-      $('ov-status').textContent = on ? 'Zoomed in (14+) — using live clickable PHI & NFI layers' : 'Off';
+      $('ov-status').textContent = on ? 'Handed off to live clickable layers at z14+' : 'Off';
     }
   }
   $('ly-overview').onchange = updateOverviewLayer;
 
-  // --- Natural England Priority Habitats Inventory ---
+  // Delegated popup helper: binds ONE listener per GeoJSON layer instead of 10,000 per-feature closures
+  function attachDelegatedPopup(geoJsonLayer, htmlFn, maxWidth = 290) {
+    geoJsonLayer.on('click', (e) => {
+      const src = e.propagatedFrom || e.layer;
+      const feat = src && src.feature;
+      if (!feat) return;
+      const html = htmlFn(feat.properties || {});
+      if (html) L.popup({ maxWidth }).setLatLng(e.latlng).setContent(html).openOn(map);
+    });
+  }
+
+  // --- Natural England Priority Habitats Inventory (zoom 13+, in-place legend updates) ---
   const activePhi = new Set(PHI_GROUPS.map((g) => g.key));
   let phiOpacity = 0.45;
   let phiFeatures = [];
@@ -444,13 +517,34 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
 
   function phiGroupOf(mainHabs) {
     const s = String(mainHabs || '');
-    for (const g of PHI_GROUPS) {
-      if (g.match.test(s)) return g;
-    }
+    for (const g of PHI_GROUPS) if (g.match.test(s)) return g;
     return PHI_GROUPS[PHI_GROUPS.length - 1];
   }
 
-  function renderPhiLegend() {
+  // Build PHI legend DOM once; update only counts & classes in place
+  const phiRowMap = new Map();
+  PHI_GROUPS.forEach((g) => {
+    const div = document.createElement('div');
+    div.className = 'hab-item';
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    sw.style.background = g.color;
+    const nm = document.createElement('span');
+    nm.textContent = g.label;
+    const cnt = document.createElement('span');
+    cnt.className = 'cnt';
+    div.append(sw, nm, cnt);
+    div.onclick = () => {
+      if (activePhi.has(g.key)) activePhi.delete(g.key);
+      else activePhi.add(g.key);
+      div.classList.toggle('off', !activePhi.has(g.key));
+      redrawPhi();
+    };
+    $('phi-legend').appendChild(div);
+    phiRowMap.set(g.key, { div, cnt });
+  });
+
+  function updatePhiLegendCounts() {
     const counts = {};
     const areaHa = {};
     for (const f of phiFeatures) {
@@ -459,22 +553,21 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       counts[g.key] = (counts[g.key] || 0) + 1;
       areaHa[g.key] = (areaHa[g.key] || 0) + (Number(p.AreaHa) || 0);
     }
-    const host = $('phi-legend');
-    host.innerHTML = '';
     PHI_GROUPS.forEach((g) => {
-      const div = document.createElement('div');
-      div.className = 'hab-item' + (activePhi.has(g.key) ? '' : ' off');
+      const row = phiRowMap.get(g.key);
+      row.div.classList.toggle('off', !activePhi.has(g.key));
       const n = counts[g.key] || 0;
-      const ha = areaHa[g.key] || 0;
-      div.innerHTML = `<span class="sw" style="background:${g.color}"></span><span>${esc(g.label)}</span><span class="cnt">${n ? n + ' · ' + ha.toFixed(0) + ' ha' : ''}</span>`;
-      div.onclick = () => {
-        if (activePhi.has(g.key)) activePhi.delete(g.key);
-        else activePhi.add(g.key);
-        redrawPhi();
-        renderPhiLegend();
-      };
-      host.appendChild(div);
+      row.cnt.textContent = n ? `${n} · ${(areaHa[g.key] || 0).toFixed(0)} ha` : '';
     });
+  }
+
+  function phiPopupHtml(p) {
+    const ha = p.AreaHa != null ? Number(p.AreaHa).toFixed(2) + ' ha' : '';
+    let html = `<div class="pop-k">Natural England Priority Habitat</div><div class="pop-t">${esc(p.MainHabs || 'Priority habitat')}</div>`;
+    if (p.AddHabs) html += `<div class="pop-row"><strong>Additional:</strong> ${esc(p.AddHabs)}</div>`;
+    if (ha) html += `<div class="pop-row"><strong>Area:</strong> ${esc(ha)}</div>`;
+    if (p.PrimSource) html += `<div class="pop-row"><strong>Source:</strong> ${esc(p.PrimSource)}</div>`;
+    return html;
   }
 
   function redrawPhi() {
@@ -486,18 +579,9 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       style: (f) => {
         const g = phiGroupOf((f.properties || {}).MainHabs);
         return { color: g.color, weight: 1.1, opacity: 0.9, fillColor: g.color, fillOpacity: phiOpacity };
-      },
-      onEachFeature: (f, l) => {
-        const p = f.properties || {};
-        const ha = p.AreaHa != null ? Number(p.AreaHa).toFixed(2) + ' ha' : '';
-        let html = `<div class="pop-k">Natural England Priority Habitat</div><div class="pop-t">${esc(p.MainHabs || 'Priority habitat')}</div>`;
-        if (p.AddHabs) html += `<div class="pop-row"><strong>Additional:</strong> ${esc(p.AddHabs)}</div>`;
-        if (ha) html += `<div class="pop-row"><strong>Area:</strong> ${esc(ha)}</div>`;
-        if (p.PrimSource) html += `<div class="pop-row"><strong>Source:</strong> ${esc(p.PrimSource)}</div>`;
-        if (p.Version) html += `<div class="pop-row"><strong>Version:</strong> ${esc(p.Version)}</div>`;
-        l.bindPopup(html, { maxWidth: 300 });
       }
     }).addTo(map);
+    attachDelegatedPopup(phiLayer, phiPopupHtml, 300);
   }
 
   async function loadPhi() {
@@ -508,55 +592,54 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       return;
     }
     const z = map.getZoom();
-    if (z < 12) {
+    if (z < 13) {
       if (phiLayer) { map.removeLayer(phiLayer); phiLayer = null; }
       phiHave = null;
-      phiFeatures = [];
-      renderPhiLegend();
-      $('phi-status').textContent = 'Zoom in to 12+ to load Priority Habitats.';
+      if (phiFeatures.length) { phiFeatures = []; updatePhiLegendCounts(); }
+      $('phi-status').textContent = 'Zoom in to 13+ for clickable polygons (shown in overview below)';
       return;
     }
     const view = map.getBounds();
-    const pad = view.pad(0.2);
+    const pad = view.pad(0.28);
     if (phiHave && phiHave.contains(view) && Math.abs((phiHaveZ || 0) - z) < 1 && phiLayer) return;
 
     if (phiAbort) phiAbort.abort();
     phiAbort = new AbortController();
-    $('phi-status').textContent = 'Loading Priority Habitats…';
+    $('phi-status').textContent = 'Loading…';
+    bumpBusy(1);
 
     const lat = map.getCenter().lat;
     const mpp = 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z);
     const mdeg = 111320 * Math.cos(lat * Math.PI / 180);
     const q = new URLSearchParams({
-      where: def.where || '1=1',
+      where: '1=1',
       geometry: [pad.getWest(), pad.getSouth(), pad.getEast(), pad.getNorth()].join(','),
       geometryType: 'esriGeometryEnvelope',
-      inSR: '4326',
-      outSR: '4326',
+      inSR: '4326', outSR: '4326',
       spatialRel: 'esriSpatialRelIntersects',
-      outFields: 'MainHabs,AddHabs,AreaHa,PrimSource,Version',
-      returnGeometry: 'true',
-      f: 'geojson',
-      resultRecordCount: '600',
-      maxAllowableOffset: String(Math.max(1e-5, (mpp * 1.8) / mdeg))
+      outFields: 'MainHabs,AddHabs,AreaHa,PrimSource',
+      returnGeometry: 'true', f: 'geojson',
+      resultRecordCount: '550',
+      maxAllowableOffset: String(Math.max(1e-5, (mpp * 2) / mdeg))
     });
     try {
       const r = await fetch(NE + 'Priority_Habitats_Inventory_England/FeatureServer/0/query?' + q, { signal: phiAbort.signal });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      if (j.error) throw new Error(j.error.message || 'ArcGIS error');
+      if (j.error) throw new Error(j.error.message || 'error');
       phiFeatures = j.features || [];
       phiHave = pad;
       phiHaveZ = z;
       redrawPhi();
-      renderPhiLegend();
-      const trunc = phiFeatures.length >= 600 || j.exceededTransferLimit;
+      updatePhiLegendCounts();
+      const trunc = phiFeatures.length >= 550 || j.exceededTransferLimit;
       $('phi-status').textContent = trunc
         ? `Showing ${phiFeatures.length} polygons (zoom in for full detail)`
         : `${phiFeatures.length} priority habitat polygons in view`;
     } catch (e) {
-      if (e.name === 'AbortError') return;
-      $('phi-status').textContent = 'Could not load Priority Habitats (check connection).';
+      if (e.name !== 'AbortError') $('phi-status').textContent = 'Could not load Priority Habitats.';
+    } finally {
+      bumpBusy(-1);
     }
   }
 
@@ -564,19 +647,14 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
   $('phi-opacity').oninput = (e) => {
     phiOpacity = Number(e.target.value);
     $('phi-op-val').textContent = Math.round(phiOpacity * 100) + '%';
-    redrawPhi();
+    if (phiLayer) phiLayer.setStyle({ fillOpacity: phiOpacity });
   };
-  $('phi-all').onclick = () => { PHI_GROUPS.forEach((g) => activePhi.add(g.key)); redrawPhi(); renderPhiLegend(); };
-  $('phi-chalk').onclick = () => { activePhi.clear(); ['calc', 'mead', 'semi'].forEach((k) => activePhi.add(k)); redrawPhi(); renderPhiLegend(); };
-  $('phi-woods').onclick = () => { activePhi.clear(); ['dwood', 'orch'].forEach((k) => activePhi.add(k)); redrawPhi(); renderPhiLegend(); };
-  $('phi-wet').onclick = () => { activePhi.clear(); ['marsh', 'fen', 'purple', 'pond'].forEach((k) => activePhi.add(k)); redrawPhi(); renderPhiLegend(); };
-  renderPhiLegend();
+  $('phi-all').onclick = () => { PHI_GROUPS.forEach((g) => activePhi.add(g.key)); updatePhiLegendCounts(); redrawPhi(); };
+  $('phi-chalk').onclick = () => { activePhi.clear(); ['calc', 'mead', 'semi'].forEach((k) => activePhi.add(k)); updatePhiLegendCounts(); redrawPhi(); };
+  $('phi-woods').onclick = () => { activePhi.clear(); ['dwood', 'orch'].forEach((k) => activePhi.add(k)); updatePhiLegendCounts(); redrawPhi(); };
+  $('phi-wet').onclick = () => { activePhi.clear(); ['marsh', 'fen', 'purple', 'pond'].forEach((k) => activePhi.add(k)); updatePhiLegendCounts(); redrawPhi(); };
 
-  // --- Generic Natural England & Forestry Commission FeatureServer helper (NFI, AWI, SSSI, AONB, CRoW, Victorian OS) ---
-  const NFI = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/National_Forest_Inventory_GB_2025/FeatureServer/0';
-  const VHIST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Historic_Woodland_in_England/FeatureServer/0';
-  const VLOST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Lost_Historic_Woodland/FeatureServer/0';
-
+  // --- Victorian WebP overview tiles + delegated ArcGIS layers ---
   function vicConf(p) {
     for (const k of ['Orchard', 'Broadleaf', 'Mixed_Wood', 'Conifer', 'Brushwood', 'Bush', 'Osiers']) {
       if (p[k] != null && p[k] !== '') return Math.round(Number(p[k]) * 100) + '%';
@@ -585,11 +663,11 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
   }
 
   const vicOrchTiles = L.tileLayer('tiles/victorian_orchards/{z}/{x}/{y}.webp', {
-    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.9, zIndex: 320,
+    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.9, zIndex: 320, keepBuffer: 4, updateWhenIdle: false,
     attribution: 'Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0)'
   });
   const vicWoodTiles = L.tileLayer('tiles/victorian_woods/{z}/{x}/{y}.webp', {
-    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.72, zIndex: 310,
+    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.72, zIndex: 310, keepBuffer: 4, updateWhenIdle: false,
     attribution: 'Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0)'
   });
 
@@ -605,10 +683,8 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
 
   const EXTRA_LAYERS = [
     {
-      id: 'vorch', cb: 'ly-vorch', status: 'vorch-status', minZoom: 12, cap: 500,
-      url: VHIST,
-      where: "Label='Orchard'",
-      fields: 'Label,Orchard,area_ha',
+      id: 'vorch', cb: 'ly-vorch', status: 'vorch-status', minZoom: 13, cap: 450,
+      url: VHIST, where: "Label='Orchard'", fields: 'Label,Orchard,area_ha',
       style: () => ({ color: '#be123c', weight: 1.8, fillColor: '#e11d48', fillOpacity: 0.42 }),
       popup: (p) => `<div class="pop-k">Victorian OS Map (1891–1914)</div><div class="pop-t">Historic Orchard</div>` +
         (p.area_ha != null ? `<div class="pop-row"><strong>Area:</strong> ${esc(Number(p.area_ha).toFixed(2))} ha</div>` : '') +
@@ -616,10 +692,8 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
         `<div class="pop-row" style="color:#64748b">Forestry Commission · OGL v3.0</div>`
     },
     {
-      id: 'vwood', cb: 'ly-vwood', status: 'vwood-status', minZoom: 12, cap: 500,
-      url: VHIST,
-      where: "Label<>'Orchard'",
-      fields: 'Label,Broadleaf,Mixed_Wood,Conifer,Brushwood,Bush,Osiers,area_ha',
+      id: 'vwood', cb: 'ly-vwood', status: 'vwood-status', minZoom: 13, cap: 450,
+      url: VHIST, where: "Label<>'Orchard'", fields: 'Label,Broadleaf,Mixed_Wood,Conifer,Brushwood,Bush,Osiers,area_ha',
       style: (f) => {
         const l = String((f.properties || {}).Label || '');
         const col = l === 'Conifer' ? '#581c87' : l === 'Brushwood' || l === 'Bush' ? '#a855f7' : '#7e22ce';
@@ -631,12 +705,10 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
         `<div class="pop-row" style="color:#64748b">Forestry Commission · OGL v3.0</div>`
     },
     {
-      id: 'vlost', cb: 'ly-vlost', status: 'vlost-status', minZoom: 12, cap: 500,
-      url: VLOST,
-      fields: 'Label,Orchard,Broadleaf,Mixed_Wood,Conifer,Brushwood,Bush,Osiers,area_ha',
+      id: 'vlost', cb: 'ly-vlost', status: 'vlost-status', minZoom: 13, cap: 450,
+      url: VLOST, fields: 'Label,Orchard,Broadleaf,Mixed_Wood,Conifer,Brushwood,Bush,Osiers,area_ha',
       style: (f) => {
-        const isOrch = String((f.properties || {}).Label || '') === 'Orchard';
-        const col = isOrch ? '#e11d48' : '#b91c1c';
+        const col = String((f.properties || {}).Label || '') === 'Orchard' ? '#e11d48' : '#b91c1c';
         return { color: col, weight: 1.6, dashArray: '4 3', fillColor: col, fillOpacity: 0.26 };
       },
       popup: (p) => `<div class="pop-k">Lost Historic Feature (1891–1914 → Today)</div><div class="pop-t">Lost ${esc(p.Label || 'woodland')}</div>` +
@@ -645,43 +717,37 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
         `<div class="pop-row" style="color:#64748b">Absent from modern NFI · Forestry Commission OGL v3.0</div>`
     },
     {
-      id: 'nfi', cb: 'ly-nfi', status: 'nfi-status', minZoom: 12, cap: 500,
-      url: NFI,
-      where: "CATEGORY='Woodland'",
-      fields: 'IFT_IOA,Area_Ha',
+      id: 'nfi', cb: 'ly-nfi', status: 'nfi-status', minZoom: 13, cap: 450,
+      url: NFI, where: "CATEGORY='Woodland'", fields: 'IFT_IOA,Area_Ha',
       style: (f) => {
-        const ift = String((f.properties || {}).IFT_IOA || '');
-        const con = /conifer/i.test(ift);
-        const col = con ? '#0f766e' : '#166534';
+        const col = /conifer/i.test(String((f.properties || {}).IFT_IOA || '')) ? '#0f766e' : '#166534';
         return { color: col, weight: 1.2, fillColor: col, fillOpacity: 0.24 };
       },
-      popup: (p) => `<div class="pop-k">National Forest Inventory 2025</div><div class="pop-t">${esc(p.IFT_IOA || 'Woodland')}</div>${p.Area_Ha != null ? `<div class="pop-row"><strong>Area:</strong> ${esc(Number(p.Area_Ha).toFixed(2))} ha</div>` : ''}<div class="pop-row" style="color:#64748b">Forestry Commission · OGL v3.0</div>`
+      popup: (p) => `<div class="pop-k">National Forest Inventory 2025</div><div class="pop-t">${esc(p.IFT_IOA || 'Woodland')}</div>` +
+        (p.Area_Ha != null ? `<div class="pop-row"><strong>Area:</strong> ${esc(Number(p.Area_Ha).toFixed(2))} ha</div>` : '') +
+        `<div class="pop-row" style="color:#64748b">Forestry Commission · OGL v3.0</div>`
     },
     {
-      id: 'awi', cb: 'ly-awi', status: 'awi-status', minZoom: 12, cap: 400,
-      url: NE + 'Ancient_Woodland_England/FeatureServer/0',
-      fields: 'NAME,THEMNAME',
+      id: 'awi', cb: 'ly-awi', status: 'awi-status', minZoom: 13, cap: 350,
+      url: NE + 'Ancient_Woodland_England/FeatureServer/0', fields: 'NAME,THEMNAME',
       style: () => ({ color: '#052e16', weight: 2.0, dashArray: '4 3', fillColor: '#14532d', fillOpacity: 0.28 }),
       popup: (p) => `<div class="pop-k">Ancient Woodland Inventory</div><div class="pop-t">${esc(p.NAME || p.THEMNAME || 'Ancient woodland')}</div><div class="pop-row">${esc(p.THEMNAME || '')}</div>`
     },
     {
-      id: 'sssi', cb: 'ly-sssi', status: 'sssi-status', minZoom: 11, cap: 250,
-      url: NE + 'SSSI_England/FeatureServer/0',
-      fields: 'NAME,REF_CODE',
+      id: 'sssi', cb: 'ly-sssi', status: 'sssi-status', minZoom: 12, cap: 250,
+      url: NE + 'SSSI_England/FeatureServer/0', fields: 'NAME,REF_CODE',
       style: () => ({ color: '#0f766e', weight: 2, fillColor: '#0f766e', fillOpacity: 0.1 }),
       popup: (p) => `<div class="pop-k">Natural England SSSI</div><div class="pop-t">${esc(p.NAME || 'SSSI')}</div>${p.REF_CODE ? `<div class="pop-row">Ref ${esc(p.REF_CODE)}</div>` : ''}`
     },
     {
       id: 'aonb', cb: 'ly-aonb', status: 'aonb-status', minZoom: 8, cap: 30,
-      url: NE + 'Areas_of_Outstanding_Natural_Beauty_England/FeatureServer/0',
-      fields: 'NAME,DESIG_DATE',
+      url: NE + 'Areas_of_Outstanding_Natural_Beauty_England/FeatureServer/0', fields: 'NAME,DESIG_DATE',
       style: () => ({ color: '#0284c7', weight: 2.2, dashArray: '6 4', fillColor: '#0284c7', fillOpacity: 0.05 }),
       popup: (p) => `<div class="pop-k">National Landscape (AONB)</div><div class="pop-t">${esc(p.NAME || 'National Landscape')}</div>${p.DESIG_DATE ? `<div class="pop-row">Designated ${esc(p.DESIG_DATE)}</div>` : ''}`
     },
     {
       id: 'crow', cb: 'ly-crow', status: 'crow-status', minZoom: 12, cap: 250,
-      url: NE + 'CRoW_Act_2000_Access_Layer/FeatureServer/0',
-      fields: 'OC,RCL,S16',
+      url: NE + 'CRoW_Act_2000_Access_Layer/FeatureServer/0', fields: 'OC,RCL,S16',
       style: () => ({ color: '#a16207', weight: 1.2, fillColor: '#ca8a04', fillOpacity: 0.16 }),
       popup: (p) => {
         const bits = [];
@@ -699,23 +765,26 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       if (def.abort) def.abort.abort();
       if (def.layer) { map.removeLayer(def.layer); def.layer = null; }
       def.have = null;
-      $(def.status).textContent = `Zoom ${def.minZoom}+ · Natural England OGL`;
+      $(def.status).textContent = `Off · zoom ${def.minZoom}+`;
       return;
     }
     const z = map.getZoom();
     if (z < def.minZoom) {
       if (def.layer) { map.removeLayer(def.layer); def.layer = null; }
       def.have = null;
-      $(def.status).textContent = `Zoom in to ${def.minZoom}+ to load.`;
+      $(def.status).textContent = (def.id === 'vorch' || def.id === 'vwood')
+        ? 'Showing z10–13 WebP overview (zoom to 13+ for clickable polygons)'
+        : `Zoom in to ${def.minZoom}+ to load.`;
       return;
     }
     const view = map.getBounds();
-    const pad = view.pad(0.2);
+    const pad = view.pad(0.28);
     if (def.have && def.have.contains(view) && Math.abs((def.haveZ || 0) - z) < 1 && def.layer) return;
 
     if (def.abort) def.abort.abort();
     def.abort = new AbortController();
     $(def.status).textContent = 'Loading…';
+    bumpBusy(1);
 
     const lat = map.getCenter().lat;
     const mpp = 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z);
@@ -724,12 +793,9 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       where: def.where || '1=1',
       geometry: [pad.getWest(), pad.getSouth(), pad.getEast(), pad.getNorth()].join(','),
       geometryType: 'esriGeometryEnvelope',
-      inSR: '4326',
-      outSR: '4326',
+      inSR: '4326', outSR: '4326',
       spatialRel: 'esriSpatialRelIntersects',
-      outFields: def.fields,
-      returnGeometry: 'true',
-      f: 'geojson',
+      outFields: def.fields, returnGeometry: 'true', f: 'geojson',
       resultRecordCount: String(def.cap),
       maxAllowableOffset: String(Math.max(1e-5, (mpp * 2) / mdeg))
     });
@@ -742,22 +808,21 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       if (def.layer) map.removeLayer(def.layer);
       def.layer = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
         renderer: canvasRenderer,
-        style: def.style,
-        onEachFeature: (f, l) => l.bindPopup(def.popup(f.properties || {}), { maxWidth: 280 })
+        style: def.style
       }).addTo(map);
+      attachDelegatedPopup(def.layer, def.popup, 280);
       def.have = pad;
       def.haveZ = z;
       $(def.status).textContent = feats.length ? `${feats.length} in view` : 'None in this view';
     } catch (e) {
-      if (e.name === 'AbortError') return;
-      $(def.status).textContent = 'Could not load.';
+      if (e.name !== 'AbortError') $(def.status).textContent = 'Could not load.';
+    } finally {
+      bumpBusy(-1);
     }
   }
+
   EXTRA_LAYERS.forEach((def) => {
-    $(def.cb).onchange = () => {
-      updateVictorianTiles();
-      loadExtra(def);
-    };
+    $(def.cb).onchange = () => { updateVictorianTiles(); loadExtra(def); };
   });
 
   // Victorian compare preset buttons
@@ -768,7 +833,7 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     $('ly-overview').checked = false;
     updateOverviewLayer();
     updateVictorianTiles();
-    if (map.getZoom() < 13) map.setView([51.35, -1.99], 13);
+    if (map.getZoom() < 13) map.setView([51.352, -1.995], 13);
     EXTRA_LAYERS.forEach((d) => { if ($(d.cb).checked) loadExtra(d); });
   };
   $('btn-orch-cmp').onclick = () => {
@@ -780,7 +845,7 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     if ($('ly-fs')) { $('ly-fs').checked = false; fsEnabled = false; updateFarmscapes(); }
     activePhi.clear();
     activePhi.add('orch');
-    renderPhiLegend();
+    updatePhiLegendCounts();
     redrawPhi();
     updateOverviewLayer();
     updateVictorianTiles();
@@ -788,16 +853,19 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     loadPhi();
   };
 
-  // --- Farmscapes 2020 Vectorised (auto-enabled from data/farmscapes/manifest.json) ---
+  // --- Farmscapes 2020 Vectorised (per-cell cached layers + LRU + delegated popups) ---
   let fsManifest = null;
   let fsEnabled = true;
   let fsOpacity = 0.85;
   let fsTileLayer = null;
-  let fsVecLayer = null;
   let fsGapLayer = null;
   const fsActiveClasses = new Set(FARMSCAPES_CLASSES.map((c) => c.key));
-  const fsCellCache = new Map();
+  const fsCellData = new Map();     // key -> Feature[] (decoded once)
+  const fsCellLayers = new Map();   // key -> L.GeoJSON (mounted/unmounted incrementally)
+  const fsMountedKeys = new Set();  // keys currently added to map
+  const MAX_CACHED_CELLS = 28;
   let fsGridSet = new Set();
+  let fsReqSeq = 0;
   const fsColorByKey = Object.fromEntries(FARMSCAPES_CLASSES.map((c) => [c.key, c.color]));
 
   function decodeCompactCell(j, classNames) {
@@ -835,100 +903,167 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     return out;
   }
 
+  function fsPopupHtml(p) {
+    const name = (p.f || 'Feature').replace(/_/g, ' ');
+    const ha = p.ha != null ? `${Number(p.ha).toFixed(3)} ha` : '';
+    return `<div class="pop-k">Farmscapes 2020 Vectorised</div>` +
+      `<div class="pop-t" style="text-transform:capitalize">${esc(name)}</div>` +
+      (ha ? `<div class="pop-row"><strong>Area:</strong> ${esc(ha)}</div>` : '') +
+      `<div class="pop-row" style="color:#64748b">CC-BY 4.0 · Produced by Google</div>`;
+  }
+
+  function fsStyle(f) {
+    const col = fsColorByKey[(f.properties || {}).f] || '#94a3b8';
+    return { color: col, weight: 1.2, opacity: Math.min(1, fsOpacity + 0.1), fillColor: col, fillOpacity: fsOpacity * 0.52 };
+  }
+
+  function buildFsCellLayer(key) {
+    const feats = (fsCellData.get(key) || []).filter((f) => fsActiveClasses.has((f.properties || {}).f));
+    const lyr = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+      renderer: canvasRenderer,
+      style: fsStyle
+    });
+    attachDelegatedPopup(lyr, fsPopupHtml, 260);
+    return lyr;
+  }
+
+  function clearMountedFsCells() {
+    for (const k of fsMountedKeys) {
+      const lyr = fsCellLayers.get(k);
+      if (lyr && map.hasLayer(lyr)) map.removeLayer(lyr);
+    }
+    fsMountedKeys.clear();
+  }
+
+  function rebuildMountedFsCells() {
+    for (const k of Array.from(fsMountedKeys)) {
+      const old = fsCellLayers.get(k);
+      if (old && map.hasLayer(old)) map.removeLayer(old);
+      const fresh = buildFsCellLayer(k);
+      fsCellLayers.set(k, fresh);
+      fresh.addTo(map);
+    }
+    // Invalidate unmounted cached layers so they rebuild with new class filter when revisited
+    for (const k of Array.from(fsCellLayers.keys())) {
+      if (!fsMountedKeys.has(k)) fsCellLayers.delete(k);
+    }
+  }
+
+  function evictOldFsCells(keepSet) {
+    while (fsCellLayers.size > MAX_CACHED_CELLS) {
+      let evicted = false;
+      for (const k of fsCellLayers.keys()) {
+        if (!keepSet.has(k)) {
+          fsCellLayers.delete(k);
+          fsCellData.delete(k);
+          evicted = true;
+          break;
+        }
+      }
+      if (!evicted) break;
+    }
+  }
+
   async function updateFarmscapes() {
     if (!fsManifest || !fsManifest.ready) return;
     const z = map.getZoom();
     const useVec = fsEnabled && z >= 15 && fsManifest.grid && fsManifest.grid.keys && fsManifest.grid.keys.length > 0;
-    const useTiles = fsEnabled && !useVec && fsManifest.tiles && fsManifest.tiles.enabled;
+    const useTiles = fsEnabled && fsManifest.tiles && fsManifest.tiles.enabled;
 
-    if (fsTileLayer) {
-      fsTileLayer.setOpacity(fsOpacity);
-      if (useTiles) { if (!map.hasLayer(fsTileLayer)) fsTileLayer.addTo(map); }
-      else if (map.hasLayer(fsTileLayer)) map.removeLayer(fsTileLayer);
+    if (!fsEnabled) {
+      clearMountedFsCells();
+      if (fsTileLayer && map.hasLayer(fsTileLayer)) map.removeLayer(fsTileLayer);
+      if ($('fs-status')) $('fs-status').textContent = 'Off';
+      return;
     }
 
     if (!useVec) {
-      if (fsVecLayer) { map.removeLayer(fsVecLayer); fsVecLayer = null; }
-      const st = $('fs-status');
-      if (st) st.textContent = fsEnabled ? (useTiles ? 'Overview WebP tiles (zoom to 15+ for clickable polygons & class filters)' : 'Zoom to 15+ for Farmscapes polygons') : 'Off';
+      clearMountedFsCells();
+      if (fsTileLayer && useTiles) {
+        fsTileLayer.setOpacity(fsOpacity);
+        if (!map.hasLayer(fsTileLayer)) fsTileLayer.addTo(map);
+      }
+      if ($('fs-status')) $('fs-status').textContent = 'Instant WebP tiles (zoom to 15+ for clickable polygons & class filters)';
       return;
     }
 
-    const b = map.getBounds().pad(0.08);
+    // Keep overview WebP tiles visible underneath while vector cells fetch (zero flash)
+    if (fsTileLayer && useTiles && !map.hasLayer(fsTileLayer)) {
+      fsTileLayer.setOpacity(fsOpacity * 0.7);
+      fsTileLayer.addTo(map);
+    }
+
+    const b = map.getBounds().pad(0.06);
     const step = fsManifest.grid.stepDeg;
-    const gx0 = Math.floor(b.getWest() / step);
-    const gx1 = Math.floor(b.getEast() / step);
-    const gy0 = Math.floor(b.getSouth() / step);
-    const gy1 = Math.floor(b.getNorth() / step);
-    const keys = [];
+    const gx0 = Math.floor(b.getWest() / step), gx1 = Math.floor(b.getEast() / step);
+    const gy0 = Math.floor(b.getSouth() / step), gy1 = Math.floor(b.getNorth() / step);
+    const wanted = new Set();
     for (let gx = gx0; gx <= gx1; gx++) {
       for (let gy = gy0; gy <= gy1; gy++) {
         const k = `${gx}_${gy}`;
-        if (fsGridSet.has(k)) keys.push(k);
+        if (fsGridSet.has(k)) wanted.add(k);
       }
     }
 
-    const st = $('fs-status');
-    if (!keys.length) {
-      if (fsVecLayer) { map.removeLayer(fsVecLayer); fsVecLayer = null; }
-      if (st) st.textContent = 'No exported Farmscapes tiles in this view';
+    // Remove cells that left the viewport immediately
+    for (const k of Array.from(fsMountedKeys)) {
+      if (!wanted.has(k)) {
+        const lyr = fsCellLayers.get(k);
+        if (lyr && map.hasLayer(lyr)) map.removeLayer(lyr);
+        fsMountedKeys.delete(k);
+      }
+    }
+
+    if (!wanted.size) {
+      if (fsTileLayer && map.hasLayer(fsTileLayer)) map.removeLayer(fsTileLayer);
+      if ($('fs-status')) $('fs-status').textContent = 'Outside Farmscapes v1.0 extent (eastern gap or outside county)';
       return;
     }
 
-    if (st) st.textContent = `Loading ${keys.length} grid cell${keys.length > 1 ? 's' : ''}…`;
-    const classNames = fsManifest.classNames || ['woodland', 'linear_woodland', 'copse', 'hedgerow', 'stone wall'];
-    const chunks = await Promise.all(keys.map(async (k) => {
-      if (fsCellCache.has(k)) return fsCellCache.get(k);
+    const toFetch = Array.from(wanted).filter((k) => !fsCellData.has(k));
+    const seq = ++fsReqSeq;
+    if (toFetch.length) {
+      if ($('fs-status')) $('fs-status').textContent = `Loading ${toFetch.length} grid cell${toFetch.length > 1 ? 's' : ''}…`;
+      bumpBusy(1);
+      const classNames = fsManifest.classNames || ['woodland', 'linear_woodland', 'copse', 'hedgerow', 'stone wall'];
       try {
-        const r = await fetch(fsManifest.grid.pathTemplate.replace('{key}', k));
-        if (!r.ok) return [];
-        const j = await r.json();
-        const feats = decodeCompactCell(j, classNames);
-        fsCellCache.set(k, feats);
-        return feats;
-      } catch (_) { return []; }
-    }));
-
-    if (!fsEnabled || map.getZoom() < 15) return;
-    const all = chunks.flat().filter((f) => fsActiveClasses.has((f.properties || {}).f));
-    if (fsVecLayer) map.removeLayer(fsVecLayer);
-    fsVecLayer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-      renderer: canvasRenderer,
-      style: (f) => {
-        const k = (f.properties || {}).f;
-        const col = fsColorByKey[k] || '#94a3b8';
-        return { color: col, weight: 1.2, opacity: Math.min(1, fsOpacity + 0.1), fillColor: col, fillOpacity: fsOpacity * 0.52 };
-      },
-      onEachFeature: (f, l) => {
-        const p = f.properties || {};
-        const name = (p.f || 'Feature').replace(/_/g, ' ');
-        const ha = p.ha != null ? `${Number(p.ha).toFixed(3)} ha` : '';
-        l.bindPopup(
-          `<div class="pop-k">Farmscapes 2020 Vectorised</div>` +
-          `<div class="pop-t" style="text-transform:capitalize">${esc(name)}</div>` +
-          (ha ? `<div class="pop-row"><strong>Area:</strong> ${esc(ha)}</div>` : '') +
-          `<div class="pop-row" style="color:#64748b">CC-BY 4.0 · Produced by Google</div>`,
-          { maxWidth: 260 }
-        );
+        await Promise.all(toFetch.map(async (k) => {
+          const r = await fetch(fsManifest.grid.pathTemplate.replace('{key}', k));
+          if (!r.ok) { fsCellData.set(k, []); return; }
+          const j = await r.json();
+          fsCellData.set(k, decodeCompactCell(j, classNames));
+        }));
+      } finally {
+        bumpBusy(-1);
       }
-    }).addTo(map);
-    if (st) st.textContent = `${all.length.toLocaleString()} clickable polygons in view`;
+    }
+
+    if (seq !== fsReqSeq || !fsEnabled || map.getZoom() < 15) return;
+
+    let polyCount = 0;
+    for (const k of wanted) {
+      let lyr = fsCellLayers.get(k);
+      if (!lyr) {
+        lyr = buildFsCellLayer(k);
+        fsCellLayers.set(k, lyr);
+      }
+      if (!fsMountedKeys.has(k)) {
+        lyr.addTo(map);
+        fsMountedKeys.add(k);
+      }
+      polyCount += (fsCellData.get(k) || []).length;
+    }
+
+    // Hide raster tile underneath once clickable vectors are mounted
+    if (fsTileLayer && map.hasLayer(fsTileLayer)) map.removeLayer(fsTileLayer);
+    evictOldFsCells(wanted);
+    if ($('fs-status')) $('fs-status').textContent = `${polyCount.toLocaleString()} polygons across ${wanted.size} cached cell${wanted.size > 1 ? 's' : ''}`;
   }
 
   function initFarmscapesPanel(m) {
     const host = $('fs-panel');
     if (!m || !m.ready) {
-      host.innerHTML = `
-        <div class="status-box">
-          <strong>Awaiting Google Earth Engine export</strong><br>
-          Once you sign in to Earth Engine and export Wiltshire, all five 25 cm Farmscapes classes activate here automatically:
-          <code>.venv\\Scripts\\python.exe scripts\\export_farmscapes_wiltshire.py --auth
-.venv\\Scripts\\python.exe scripts\\export_farmscapes_wiltshire.py --project YOUR_PROJECT --clip county --mode local
-.venv\\Scripts\\python.exe scripts\\tile_farmscapes.py --input data\\farmscapes\\raw\\county</code>
-        </div>
-        <div class="hab-list" style="margin-top:8px">
-          ${FARMSCAPES_CLASSES.map((c) => `<div class="hab-item off" style="cursor:default"><span class="sw" style="background:${c.color}"></span><span>${esc(c.label)}</span></div>`).join('')}
-        </div>`;
+      host.innerHTML = `<div class="card-h">Farmscapes 2020 (25 cm)</div><div class="status-box">Manifest not ready.</div>`;
       return;
     }
 
@@ -936,22 +1071,20 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     fsGridSet = new Set((m.grid && m.grid.keys) || []);
     if (m.tiles && m.tiles.enabled) {
       fsTileLayer = L.tileLayer(m.tiles.urlTemplate, {
-        minZoom: m.tiles.minZoom,
-        maxZoom: 19,
-        maxNativeZoom: m.tiles.maxZoom,
-        opacity: fsOpacity,
+        minZoom: m.tiles.minZoom, maxZoom: 19, maxNativeZoom: m.tiles.maxZoom,
+        opacity: fsOpacity, zIndex: 280, keepBuffer: 4, updateWhenIdle: false,
         attribution: m.attribution
       });
     }
 
     const totalHa = Object.values(m.classes || {}).reduce((s, v) => s + (v.areaHa || 0), 0);
     host.innerHTML = `
+      <div class="card-h">Farmscapes 2020 (25 cm Vectorised)</div>
       <div class="ready-box">
         <strong>${Number(m.totalFeatures || 0).toLocaleString()} features</strong> (${Math.round(totalHa).toLocaleString()} ha) · 87.7% of Wiltshire
-        ${m.bounds ? ` · <a href="#" id="fs-zoom" style="color:#14432d;font-weight:600">Fit extent</a>` : ''}
       </div>
-      <div class="status-box" style="margin-bottom:8px;padding:7px 9px;font-size:11.5px">
-        <strong>Eastern Wiltshire gap (12.3% / 417 km²):</strong> Missing UTM 30U tiles in Google's Farmscapes v1.0 source dataset (Tidworth / Porton Down / Boscombe Down). Covered here by NFI 2025 &amp; Natural England PHI.
+      <div class="status-box">
+        <strong>Eastern Wiltshire gap (12.3% / 417 km²):</strong> Missing UTM 30U tiles in Google's v1.0 dataset (Tidworth / Porton Down). Covered here by NFI 2025 &amp; PHI.
       </div>
       <div class="row">
         <label><input type="checkbox" id="ly-fs" checked> <strong>Show Farmscapes 2020</strong></label>
@@ -967,18 +1100,22 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
         <span id="fs-op-val">${Math.round(fsOpacity * 100)}%</span>
       </div>`;
 
-    if ($('fs-zoom') && m.bounds) {
-      $('fs-zoom').onclick = (e) => {
-        e.preventDefault();
-        map.fitBounds([[m.bounds[1], m.bounds[0]], [m.bounds[3], m.bounds[2]]]);
-      };
-    }
     $('ly-fs').onchange = () => { fsEnabled = $('ly-fs').checked; updateFarmscapes(); };
     $('ly-fsgap').onchange = () => {
       if (!fsGapLayer) return;
       if ($('ly-fsgap').checked) fsGapLayer.addTo(map);
       else map.removeLayer(fsGapLayer);
     };
+    $('fs-opacity').oninput = (e) => {
+      fsOpacity = Number(e.target.value);
+      $('fs-op-val').textContent = Math.round(fsOpacity * 100) + '%';
+      if (fsTileLayer) fsTileLayer.setOpacity(fsOpacity);
+      for (const k of fsMountedKeys) {
+        const lyr = fsCellLayers.get(k);
+        if (lyr) lyr.setStyle({ opacity: Math.min(1, fsOpacity + 0.1), fillOpacity: fsOpacity * 0.52 });
+      }
+    };
+
     fetch('data/farmscapes/source_gap.geojson')
       .then((r) => (r.ok ? r.json() : null))
       .then((gj) => {
@@ -990,11 +1127,6 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
         if ($('ly-fsgap') && $('ly-fsgap').checked) fsGapLayer.addTo(map);
       })
       .catch(() => {});
-    $('fs-opacity').oninput = (e) => {
-      fsOpacity = Number(e.target.value);
-      $('fs-op-val').textContent = Math.round(fsOpacity * 100) + '%';
-      updateFarmscapes();
-    };
 
     const leg = $('fs-legend');
     FARMSCAPES_CLASSES.forEach((c) => {
@@ -1006,7 +1138,7 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
         if (fsActiveClasses.has(c.key)) fsActiveClasses.delete(c.key);
         else fsActiveClasses.add(c.key);
         div.classList.toggle('off', !fsActiveClasses.has(c.key));
-        updateFarmscapes();
+        rebuildMountedFsCells();
       };
       leg.appendChild(div);
     });
@@ -1018,24 +1150,28 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     .then(initFarmscapesPanel)
     .catch(() => initFarmscapesPanel(null));
 
-  // Map move/zoom orchestration
+  // Map move/zoom orchestration (cleanly debounced)
+  let hashTimer = null;
   function updateHud() {
     const c = map.getCenter();
     $('hud').textContent = `Zoom ${map.getZoom()} · ${c.lat.toFixed(4)}°N, ${Math.abs(c.lng).toFixed(4)}°${c.lng < 0 ? 'W' : 'E'}`;
-    history.replaceState(null, '', `#${map.getZoom()}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`);
+    clearTimeout(hashTimer);
+    hashTimer = setTimeout(() => {
+      history.replaceState(null, '', `#${map.getZoom()}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`);
+    }, 400);
   }
 
   let moveTimer = null;
   function refreshAll() {
     updateHud();
+    updateOverviewLayer();
+    updateVictorianTiles();
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
-      updateOverviewLayer();
-      updateVictorianTiles();
       loadPhi();
       EXTRA_LAYERS.forEach((d) => { if ($(d.cb).checked) loadExtra(d); });
       updateFarmscapes();
-    }, 300);
+    }, 240);
   }
   map.on('moveend zoomend', refreshAll);
   refreshAll();
