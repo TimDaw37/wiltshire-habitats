@@ -34,6 +34,19 @@ Clipped to the ONS ceremonial county outline (`data/wiltshire-county.geojson`, 3
 
 Basemaps: **Esri World Imagery**, **Esri Light Gray Canvas**, **OpenTopoMap**, and **Historic OS Six-inch (1888–1913)** (NLS).
 
+## Victorian OS (1891–1914) vs Today (100% of Wiltshire)
+
+Using the Forestry Commission's AI-digitised **Historic Woodlands 1891–1914** dataset (from 2nd Edition OS Six-inch maps, OGL v3.0) clipped to the same 3,487.3 km² Wiltshire county polygon (`scripts/compare_victorian_wiltshire.py` → `data/victorian_comparison_stats.json`):
+
+| Feature | 1891–1914 OS Maps | Today (2025–2026) | Change |
+| :--- | ---: | ---: | ---: |
+| **Orchards** | 1,824.8 ha *(4,518 sites)* | 347.8 ha *(1,206 PHI traditional)* | **−81%** |
+| **Core woodland** *(broadleaf + mixed + conifer)* | 26,152.2 ha *(7.50%)* | 35,106.6 ha *(10.07%, NFI 2025 ≥0.5 ha)* | **+34%** |
+| **Pure conifer** | 739.1 ha | 5,374.3 ha | **7.3×** |
+| **Ancient woodland (AWI)** | — | 12,670.7 ha *(5,773 ha ASNW + 6,898 ha PAWS)* | — |
+
+Toggle **Victorian orchards (1891–1914)**, **Victorian woodland (1891–1914)**, and **Lost historic woods & orchards** in the sidebar — or click **View on OS 1888–1913** / **Orchards compare** to compare vanished Victorian orchards directly against surviving traditional orchards.
+
 ## Reproducing the Earth Engine build
 
 ```powershell
@@ -50,5 +63,6 @@ Basemaps: **Esri World Imagery**, **Esri Light Gray Canvas**, **OpenTopoMap**, a
 ## Licences & Attribution
 
 - **Farmscapes 2020 Vectorised:** CC-BY 4.0. *This dataset is produced by Google.* (Conserva et al., *Mapping Farmed Landscapes from Remote Sensing*, `arXiv:2506.13993`; GEE asset `projects/nature-trace/assets/farmscapes/england_v1_0_vectorised`).
+- **Forestry Commission** National Forest Inventory GB 2025, Historic Woodlands 1891–1914 (AI predicted), and Lost Historic Woodlands 1891–1914: © Forestry Commission. Open Government Licence v3.0.
 - **Natural England** Priority Habitats Inventory, Ancient Woodland, SSSI, CRoW, National Landscapes: © Natural England. Contains OS data © Crown copyright and database right. Open Government Licence v3.0.
 - **Wiltshire County Boundary:** ONS / OS OpenData (OGL v3.0).

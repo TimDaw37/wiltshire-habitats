@@ -1,0 +1,71 @@
+{
+  "wiltshire_area_ha": 348730.0,
+  "historic_1891_1914": {
+    "Broadleaf": {
+      "count": 8430,
+      "area_ha": 17383.5,
+      "ge05_count": 7402,
+      "ge05_ha": 17073.0,
+      "ge07_count": 4660,
+      "ge07_ha": 15533.3
+    },
+    "Brushwood": {
+      "count": 888,
+      "area_ha": 1103.3,
+      "ge05_count": 888,
+      "ge05_ha": 1103.3,
+      "ge07_count": 888,
+      "ge07_ha": 1103.3
+    },
+    "Bush": {
+      "count": 3827,
+      "area_ha": 869.6,
+      "ge05_count": 2869,
+      "ge05_ha": 703.7,
+      "ge07_count": 1293,
+      "ge07_ha": 329.1
+    },
+    "Conifer": {
+      "count": 1560,
+      "area_ha": 739.1,
+      "ge05_count": 1245,
+      "ge05_ha": 686.0,
+      "ge07_count": 670,
+      "ge07_ha": 356.6
+    },
+    "Mixed Wood": {
+      "count": 7147,
+      "area_ha": 8029.6,
+      "ge05_count": 6736,
+      "ge05_ha": 7961.1,
+      "ge07_count": 5015,
+      "ge07_ha": 7069.3
+    },
+    "Orchard": {
+      "count": 4518,
+      "area_ha": 1824.8,
+      "ge05_count": 4202,
+      "ge05_ha": 1762.0,
+      "ge07_count": 3334,
+      "ge07_ha": 1497.6
+    },
+    "Osiers": {
+      "count": 253,
+      "area_ha": 100.1,
+      "ge05_count": 178,
+      "ge05_ha": 84.4,
+      "ge07_count": 82,
+      "ge07_ha": 49.9
+    }
+  },
+  "ancient_woodland_awi": {
+    "Ancient & Semi-Natural Woodland": {
+      "count": 749,
+      "area_ha": 5772.8
+    },
+    "Ancient Replanted Woodland": {
+      "count": 464,
+      "area_ha": 6897.9
+    }
+  }
+}

@@ -100,6 +100,13 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
 }
 .slider-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
 .slider-row input{flex:1;accent-color:var(--accent)}
+.cmp-tbl{width:100%;border-collapse:collapse;font-size:11.6px;margin:2px 0 8px}
+.cmp-tbl th,.cmp-tbl td{padding:4px 5px;border-bottom:1px solid #edf0eb;text-align:left;font-variant-numeric:tabular-nums}
+.cmp-tbl th{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:650}
+.cmp-tbl td.num,.cmp-tbl th.num{text-align:right}
+.chg-dn{color:#be123c;font-weight:700}
+.chg-up{color:#15803d;font-weight:700}
+.cmp-note{font-size:11px;color:var(--muted);line-height:1.35;margin-bottom:8px}
 #map-wrap{position:relative;flex:1;height:100%}
 #map{width:100%;height:100%}
 #hud{
@@ -176,6 +183,43 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       </details>
 
       <details class="sec" open>
+        <summary>Victorian OS (1891–1914) vs Today</summary>
+        <div class="sec-in">
+          <table class="cmp-tbl">
+            <thead>
+              <tr><th>Wiltshire</th><th class="num">1891–1914</th><th class="num">Today</th><th class="num">Change</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Orchards</td><td class="num">1,825 ha</td><td class="num">348 ha</td><td class="num chg-dn">−81%</td></tr>
+              <tr><td>Woodland</td><td class="num">26,152 ha</td><td class="num">35,107 ha</td><td class="num chg-up">+34%</td></tr>
+              <tr><td>Pure conifer</td><td class="num">739 ha</td><td class="num">5,374 ha</td><td class="num chg-up">7.3×</td></tr>
+            </tbody>
+          </table>
+          <div class="cmp-note">
+            1891–1914: Forestry Commission AI-digitised OS 6-inch (4,518 orchards; core broadleaf+mixed+conifer). Today: Natural England PHI traditional orchards (1,206) &amp; NFI 2025 woodland (≥0.5 ha). AWI: 12,671 ha (54% replanted).
+          </div>
+          <div class="hab-actions" style="margin:0 0 8px">
+            <button class="mini-btn" id="btn-os-cmp">View on OS 1888–1913</button>
+            <button class="mini-btn" id="btn-orch-cmp">Orchards compare</button>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="ly-vorch"> <span class="sw" style="background:#e11d48"></span> Victorian orchards (1891–1914)</label>
+          </div>
+          <div class="meta" id="vorch-status">Off · z10–13 overview + z12+ clickable polygons</div>
+
+          <div class="row">
+            <label><input type="checkbox" id="ly-vwood"> <span class="sw" style="background:#7e22ce"></span> Victorian woodland (1891–1914)</label>
+          </div>
+          <div class="meta" id="vwood-status">Off · z10–13 overview + z12+ clickable polygons</div>
+
+          <div class="row">
+            <label><input type="checkbox" id="ly-vlost"> <span class="sw" style="background:rgba(225,29,72,.2);border:1.5px dashed #be123c"></span> Lost historic woods &amp; orchards</label>
+          </div>
+          <div class="meta" id="vlost-status">Zoom 12+ · 1891–1914 features absent from modern NFI</div>
+        </div>
+      </details>
+
+      <details class="sec" open>
         <summary>Designations &amp; Context</summary>
         <div class="sec-in">
           <div class="row">
@@ -216,7 +260,7 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     </div>
 
     <div class="sb-foot">
-      Natural England PHI, AWI, SSSI, CRoW &amp; AONB © Natural England (OGL v3.0). National Forest Inventory GB 2025 © Forestry Commission (OGL v3.0). County outline © ONS/OS (OGL).
+      Natural England PHI, AWI, SSSI, CRoW &amp; AONB © Natural England (OGL v3.0). National Forest Inventory GB 2025 &amp; Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0). County outline © ONS/OS (OGL).
       Farmscapes 2020 Vectorised (CC-BY 4.0) — <em>This dataset is produced by Google</em>.
     </div>
   </aside>
@@ -528,9 +572,78 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
   $('phi-wet').onclick = () => { activePhi.clear(); ['marsh', 'fen', 'purple', 'pond'].forEach((k) => activePhi.add(k)); redrawPhi(); renderPhiLegend(); };
   renderPhiLegend();
 
-  // --- Generic Natural England & Forestry Commission FeatureServer helper (NFI, AWI, SSSI, AONB, CRoW) ---
+  // --- Generic Natural England & Forestry Commission FeatureServer helper (NFI, AWI, SSSI, AONB, CRoW, Victorian OS) ---
   const NFI = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/National_Forest_Inventory_GB_2025/FeatureServer/0';
+  const VHIST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Historic_Woodland_in_England/FeatureServer/0';
+  const VLOST = 'https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/Lost_Historic_Woodland/FeatureServer/0';
+
+  function vicConf(p) {
+    for (const k of ['Orchard', 'Broadleaf', 'Mixed_Wood', 'Conifer', 'Brushwood', 'Bush', 'Osiers']) {
+      if (p[k] != null && p[k] !== '') return Math.round(Number(p[k]) * 100) + '%';
+    }
+    return '';
+  }
+
+  const vicOrchTiles = L.tileLayer('tiles/victorian_orchards/{z}/{x}/{y}.webp', {
+    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.9, zIndex: 320,
+    attribution: 'Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0)'
+  });
+  const vicWoodTiles = L.tileLayer('tiles/victorian_woods/{z}/{x}/{y}.webp', {
+    minZoom: 10, maxZoom: 13, maxNativeZoom: 13, opacity: 0.72, zIndex: 310,
+    attribution: 'Historic Woodlands 1891–1914 © Forestry Commission (OGL v3.0)'
+  });
+
+  function updateVictorianTiles() {
+    const z = map.getZoom();
+    const oOn = $('ly-vorch').checked && z <= 13;
+    const wOn = $('ly-vwood').checked && z <= 13;
+    if (oOn) { if (!map.hasLayer(vicOrchTiles)) vicOrchTiles.addTo(map); }
+    else if (map.hasLayer(vicOrchTiles)) map.removeLayer(vicOrchTiles);
+    if (wOn) { if (!map.hasLayer(vicWoodTiles)) vicWoodTiles.addTo(map); }
+    else if (map.hasLayer(vicWoodTiles)) map.removeLayer(vicWoodTiles);
+  }
+
   const EXTRA_LAYERS = [
+    {
+      id: 'vorch', cb: 'ly-vorch', status: 'vorch-status', minZoom: 12, cap: 500,
+      url: VHIST,
+      where: "Label='Orchard'",
+      fields: 'Label,Orchard,area_ha',
+      style: () => ({ color: '#be123c', weight: 1.8, fillColor: '#e11d48', fillOpacity: 0.42 }),
+      popup: (p) => `<div class="pop-k">Victorian OS Map (1891–1914)</div><div class="pop-t">Historic Orchard</div>` +
+        (p.area_ha != null ? `<div class="pop-row"><strong>Area:</strong> ${esc(Number(p.area_ha).toFixed(2))} ha</div>` : '') +
+        (vicConf(p) ? `<div class="pop-row"><strong>AI map confidence:</strong> ${esc(vicConf(p))}</div>` : '') +
+        `<div class="pop-row" style="color:#64748b">Forestry Commission · OGL v3.0</div>`
+    },
+    {
+      id: 'vwood', cb: 'ly-vwood', status: 'vwood-status', minZoom: 12, cap: 500,
+      url: VHIST,
+      where: "Label<>'Orchard'",
+      fields: 'Label,Broadleaf,Mixed_Wood,Conifer,Brushwood,Bush,Osiers,area_ha',
+      style: (f) => {
+        const l = String((f.properties || {}).Label || '');
+        const col = l === 'Conifer' ? '#581c87' : l === 'Brushwood' || l === 'Bush' ? '#a855f7' : '#7e22ce';
+        return { color: col, weight: 1.5, fillColor: col, fillOpacity: 0.24 };
+      },
+      popup: (p) => `<div class="pop-k">Victorian OS Map (1891–1914)</div><div class="pop-t">${esc(p.Label || 'Historic woodland')}</div>` +
+        (p.area_ha != null ? `<div class="pop-row"><strong>Area:</strong> ${esc(Number(p.area_ha).toFixed(2))} ha</div>` : '') +
+        (vicConf(p) ? `<div class="pop-row"><strong>AI map confidence:</strong> ${esc(vicConf(p))}</div>` : '') +
+        `<div class="pop-row" style="color:#64748b">Forestry Commission · OGL v3.0</div>`
+    },
+    {
+      id: 'vlost', cb: 'ly-vlost', status: 'vlost-status', minZoom: 12, cap: 500,
+      url: VLOST,
+      fields: 'Label,Orchard,Broadleaf,Mixed_Wood,Conifer,Brushwood,Bush,Osiers,area_ha',
+      style: (f) => {
+        const isOrch = String((f.properties || {}).Label || '') === 'Orchard';
+        const col = isOrch ? '#e11d48' : '#b91c1c';
+        return { color: col, weight: 1.6, dashArray: '4 3', fillColor: col, fillOpacity: 0.26 };
+      },
+      popup: (p) => `<div class="pop-k">Lost Historic Feature (1891–1914 → Today)</div><div class="pop-t">Lost ${esc(p.Label || 'woodland')}</div>` +
+        (p.area_ha != null ? `<div class="pop-row"><strong>Lost area:</strong> ${esc(Number(p.area_ha).toFixed(2))} ha</div>` : '') +
+        (vicConf(p) ? `<div class="pop-row"><strong>AI map confidence:</strong> ${esc(vicConf(p))}</div>` : '') +
+        `<div class="pop-row" style="color:#64748b">Absent from modern NFI · Forestry Commission OGL v3.0</div>`
+    },
     {
       id: 'nfi', cb: 'ly-nfi', status: 'nfi-status', minZoom: 12, cap: 500,
       url: NFI,
@@ -640,7 +753,40 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
       $(def.status).textContent = 'Could not load.';
     }
   }
-  EXTRA_LAYERS.forEach((def) => { $(def.cb).onchange = () => loadExtra(def); });
+  EXTRA_LAYERS.forEach((def) => {
+    $(def.cb).onchange = () => {
+      updateVictorianTiles();
+      loadExtra(def);
+    };
+  });
+
+  // Victorian compare preset buttons
+  $('btn-os-cmp').onclick = () => {
+    setBasemap('os6');
+    $('ly-vorch').checked = true;
+    $('ly-vlost').checked = true;
+    $('ly-overview').checked = false;
+    updateOverviewLayer();
+    updateVictorianTiles();
+    if (map.getZoom() < 13) map.setView([51.35, -1.99], 13);
+    EXTRA_LAYERS.forEach((d) => { if ($(d.cb).checked) loadExtra(d); });
+  };
+  $('btn-orch-cmp').onclick = () => {
+    $('ly-vorch').checked = true;
+    $('ly-phi').checked = true;
+    $('ly-overview').checked = false;
+    $('ly-nfi').checked = false;
+    $('ly-awi').checked = false;
+    if ($('ly-fs')) { $('ly-fs').checked = false; fsEnabled = false; updateFarmscapes(); }
+    activePhi.clear();
+    activePhi.add('orch');
+    renderPhiLegend();
+    redrawPhi();
+    updateOverviewLayer();
+    updateVictorianTiles();
+    EXTRA_LAYERS.forEach((d) => loadExtra(d));
+    loadPhi();
+  };
 
   // --- Farmscapes 2020 Vectorised (auto-enabled from data/farmscapes/manifest.json) ---
   let fsManifest = null;
@@ -885,6 +1031,7 @@ html,body{margin:0;height:100%;font:13.5px/1.45 -apple-system,BlinkMacSystemFont
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
       updateOverviewLayer();
+      updateVictorianTiles();
       loadPhi();
       EXTRA_LAYERS.forEach((d) => { if ($(d.cb).checked) loadExtra(d); });
       updateFarmscapes();
